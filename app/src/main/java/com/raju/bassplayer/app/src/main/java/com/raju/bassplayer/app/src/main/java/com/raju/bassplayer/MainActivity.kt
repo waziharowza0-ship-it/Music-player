@@ -698,3 +698,99 @@ class MainActivity : Activity() {
             row.addView(nm, LinearLayout.LayoutParams(0, WRAP, 1f))
             row.addView(tv(if (s === skin) "✓" else "", 18, skin.accent, true))
             pressable(row) {
+                Engine.prefs.edit().putInt("skin", i).apply()
+                skin = s
+                buildUi()
+                root.alpha = 0f
+                root.animate().alpha(1f).setDuration(350).start()
+                sync()
+            }
+            c.addView(row, lp(MATCH, WRAP, 0, 8))
+        }
+        return scroll(c)
+    }
+
+    private fun sync() {
+        val i = Engine.idx
+        val playing = Engine.playing()
+        title.text = if (i in Engine.names.indices) Engine.names[i] else "কোনো গান বাছাই করা হয়নি"
+        sub.text = if (playing) "চলছে" else if (i >= 0) "থামানো" else "Songs ট্যাব থেকে গান যোগ করুন"
+        playBtn.text = if (playing) "❚❚" else "▶\uFE0E"
+        val s = spin
+        if (s != null) {
+            if (playing) {
+                if (!s.isStarted) s.start() else if (s.isPaused) s.resume()
+            } else if (s.isRunning) s.pause()
+        }
+        songTexts.forEachIndexed { k, t ->
+            val on = k == i
+            t.setTextColor(if (on) skin.accent else skin.text)
+            t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+        }
+    }
+
+    private fun tick() {
+        if (Engine.idx >= 0) {
+            try {
+                val d = Engine.mp.duration
+                val p = Engine.mp.currentPosition
+                if (d > 0) {
+                    seek.max = d
+                    seek.progress = p
+                    tCur.text = fmt(p)
+                    tDur.text = fmt(d)
+                }
+            } catch (e: Exception) {}
+        }
+        h.postDelayed({ tick() }, 500)
+    }
+
+    private fun pick() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "audio/*"
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        startActivityForResult(i, 1)
+    }
+
+    override fun onActivityResult(rc: Int, res: Int, d: Intent?) {
+        super.onActivityResult(rc, res, d)
+        if (rc != 1 || res != RESULT_OK || d == null) return
+        val added = ArrayList<Uri>()
+        val cd = d.clipData
+        if (cd != null) {
+            for (k in 0 until cd.itemCount) added.add(cd.getItemAt(k).uri)
+        } else {
+            d.data?.let { added.add(it) }
+        }
+        val first = Engine.uris.size
+        for (u in added) {
+            try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+            if (Engine.uris.contains(u)) continue
+            Engine.uris.add(u)
+            Engine.names.add(nameOf(u))
+        }
+        Engine.saveList()
+        if (Engine.idx < 0 && Engine.uris.size > first) Engine.play(first)
+        show(0)
+    }
+
+    private fun nameOf(u: Uri): String {
+        try {
+            contentResolver.query(u, null, null, null, null)?.use {
+                if (it.moveToFirst()) {
+                    val c = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (c >= 0) return it.getString(c).substringBeforeLast('.')
+                }
+            }
+        } catch (e: Exception) {}
+        return "Track"
+    }
+
+    override fun onDestroy() {
+        h.removeCallbacksAndMessages(null)
+        Engine.listener = null
+        super.onDestroy()
+    }
+}
