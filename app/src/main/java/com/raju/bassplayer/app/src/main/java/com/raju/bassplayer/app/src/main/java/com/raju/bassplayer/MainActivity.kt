@@ -84,6 +84,7 @@ object Engine {
     val names = ArrayList<String>()
     val folders = ArrayList<String>()
     val playlists = LinkedHashMap<String, ArrayList<String>>()
+    val lyrics = HashMap<String, String>()
     var queue: List<Int>? = null
     var idx = -1
     var ready = false
@@ -129,6 +130,12 @@ object Engine {
             for (k in 1 until p.size) if (p[k].isNotBlank()) l.add(p[k])
             playlists[p[0]] = l
         }
+        val ly = prefs.getString("lyr", "") ?: ""
+        for (line in ly.split("\n")) {
+            if (line.isBlank()) continue
+            val p = line.split("\t")
+            if (p.size >= 2) lyrics[p[0]] = p[1]
+        }
         ready = true
     }
 
@@ -149,6 +156,18 @@ object Engine {
     fun setLoud(v: Int) {
         try { le?.setTargetGain(v) } catch (e: Exception) {}
         prefs.edit().putInt("le", v).apply()
+    }
+
+    fun lyricFor(gi: Int): String? {
+        if (gi !in uris.indices) return null
+        return lyrics[uris[gi].toString()]
+    }
+
+    fun setLyric(gi: Int, lyricUri: String) {
+        if (gi !in uris.indices) return
+        lyrics[uris[gi].toString()] = lyricUri
+        val s = lyrics.entries.joinToString("\n") { it.key + "\t" + it.value }
+        prefs.edit().putString("lyr", s).apply()
     }
 
     fun scanAll(c: Context): Int {
@@ -424,6 +443,11 @@ class MainActivity : Activity() {
     private var artIdx = -2
     private var openFolder: String? = null
     private var openList: String? = null
+    private val lyricViews = ArrayList<TextView>()
+    private val lyricTimes = ArrayList<Int>()
+    private var lyricScroll: ScrollView? = null
+    private var lyricCur = -2
+    private var lyricShown = -2
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -633,9 +657,9 @@ class MainActivity : Activity() {
         bar.background = rect(skin.card, 20)
         bar.setPadding(dp(4), dp(4), dp(4), dp(4))
         tabViews.clear()
-        val labels = listOf("Songs", "Folders", "Playlists", "EQ", "Skin")
+        val labels = listOf("Songs", "Folders", "Lists", "EQ", "Lyrics", "Skin")
         labels.forEachIndexed { i, l ->
-            val t = tv(l, 11, skin.sub, false)
+            val t = tv(l, 10, skin.sub, false)
             t.gravity = Gravity.CENTER
             t.setPadding(0, dp(12), 0, dp(12))
             pressable(t) {
@@ -668,6 +692,7 @@ class MainActivity : Activity() {
             1 -> foldersView()
             2 -> playlistsView()
             3 -> eqView()
+            4 -> lyricsView()
             else -> skinView()
         }
         content.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -894,6 +919,80 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun parseLrc(text: String): List<Pair<Int, String>> {
+        val re = Regex("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]")
+        val out = ArrayList<Pair<Int, String>>()
+        for (line in text.lines()) {
+            val ms = re.findAll(line).toList()
+            if (ms.isEmpty()) continue
+            val txt = line.substring(ms.last().range.last + 1).trim()
+            for (m in ms) {
+                val mm = m.groupValues[1].toInt()
+                val ss = m.groupValues[2].toInt()
+                val fr = m.groupValues[3]
+                val frMs = if (fr.isEmpty()) 0 else fr.padEnd(3, '0').take(3).toInt()
+                out.add(Pair((mm * 60 + ss) * 1000 + frMs, txt))
+            }
+        }
+        out.sortBy { it.first }
+        return out
+    }
+
+    private fun lyricsView(): View {
+        val c = column()
+        lyricViews.clear()
+        lyricTimes.clear()
+        lyricCur = -2
+        val gi = Engine.idx
+        lyricShown = gi
+        c.addView(bigButton("＋  Load lyrics file (.lrc / .txt)") { pickLyrics() }, lp(MATCH, WRAP, 0, 12))
+        if (gi < 0) {
+            c.addView(tv("Play a song first, then load its lyrics file here.", 13, skin.sub, false))
+        } else {
+            val lu = Engine.lyricFor(gi)
+            if (lu == null) {
+                c.addView(tv("No lyrics for this song yet. Tap the button above and choose a .lrc or .txt file.", 13, skin.sub, false))
+            } else {
+                var text = ""
+                try {
+                    contentResolver.openInputStream(Uri.parse(lu))?.bufferedReader()?.use { text = it.readText() }
+                } catch (e: Exception) {}
+                if (text.isBlank()) {
+                    c.addView(tv("Couldn't read the lyrics file. Please load it again.", 13, skin.sub, false))
+                } else {
+                    val lines = parseLrc(text)
+                    if (lines.isNotEmpty()) {
+                        for (l in lines) {
+                            val t = tv(l.second.ifEmpty { "♪" }, 18, skin.sub, false)
+                            t.gravity = Gravity.CENTER
+                            t.setPadding(0, dp(8), 0, dp(8))
+                            lyricViews.add(t)
+                            lyricTimes.add(l.first)
+                            c.addView(t, lp(MATCH, WRAP))
+                        }
+                    } else {
+                        c.addView(tv(text.trim(), 15, skin.text, false))
+                    }
+                }
+            }
+        }
+        val s = scroll(c)
+        lyricScroll = s
+        return s
+    }
+
+    private fun pickLyrics() {
+        if (Engine.idx < 0) {
+            Toast.makeText(this, "Play a song first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "*/*"
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        startActivityForResult(i, 2)
+    }
+
     private fun eqView(): View {
         val c = column()
         val pr = LinearLayout(this)
@@ -1073,6 +1172,7 @@ class MainActivity : Activity() {
             t.setTextColor(if (on) skin.accent else skin.text)
             t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
         }
+        if (curTab == 4 && lyricShown != i) show(4)
     }
 
     private fun tick() {
@@ -1085,6 +1185,25 @@ class MainActivity : Activity() {
                     seek.progress = p
                     tCur.text = fmt(p)
                     tDur.text = fmt(d)
+                }
+                if (curTab == 4 && lyricTimes.isNotEmpty()) {
+                    var cur = -1
+                    for (k in lyricTimes.indices) {
+                        if (lyricTimes[k] <= p) cur = k else break
+                    }
+                    if (cur != lyricCur) {
+                        lyricCur = cur
+                        lyricViews.forEachIndexed { k, t ->
+                            val on = k == cur
+                            t.setTextColor(if (on) skin.accent else skin.sub)
+                            t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+                            t.textSize = if (on) 21f else 18f
+                        }
+                        if (cur >= 0) {
+                            val v = lyricViews[cur]
+                            lyricScroll?.smoothScrollTo(0, (v.top - dp(120)).coerceAtLeast(0))
+                        }
+                    }
                 }
             } catch (e: Exception) {}
         }
@@ -1122,7 +1241,15 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(rc: Int, res: Int, d: Intent?) {
         super.onActivityResult(rc, res, d)
-        if (rc != 1 || res != RESULT_OK || d == null) return
+        if (res != RESULT_OK || d == null) return
+        if (rc == 2) {
+            val u = d.data ?: return
+            try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
+            Engine.setLyric(Engine.idx, u.toString())
+            show(4)
+            return
+        }
+        if (rc != 1) return
         val added = ArrayList<Uri>()
         val cd = d.clipData
         if (cd != null) {
