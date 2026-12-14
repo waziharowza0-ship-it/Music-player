@@ -3,6 +3,7 @@ package com.raju.bassplayer
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -42,6 +43,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -80,6 +82,9 @@ object Engine {
     var le: LoudnessEnhancer? = null
     val uris = ArrayList<Uri>()
     val names = ArrayList<String>()
+    val folders = ArrayList<String>()
+    val playlists = LinkedHashMap<String, ArrayList<String>>()
+    var queue: List<Int>? = null
     var idx = -1
     var ready = false
     var listener: (() -> Unit)? = null
@@ -114,6 +119,15 @@ object Engine {
             val p = line.split("\t")
             uris.add(Uri.parse(p[0]))
             names.add(if (p.size > 1) p[1] else "Track")
+            folders.add(if (p.size > 2) p[2] else "Added")
+        }
+        val pl = prefs.getString("pl", "") ?: ""
+        for (line in pl.split("\n")) {
+            if (line.isBlank()) continue
+            val p = line.split("\t")
+            val l = ArrayList<String>()
+            for (k in 1 until p.size) if (p[k].isNotBlank()) l.add(p[k])
+            playlists[p[0]] = l
         }
         ready = true
     }
@@ -139,8 +153,14 @@ object Engine {
 
     fun scanAll(c: Context): Int {
         var added = 0
-        val have = uris.toHashSet()
-        val proj = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE)
+        var dirty = false
+        val pos = HashMap<Uri, Int>()
+        uris.forEachIndexed { i, u -> pos[u] = i }
+        val proj = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.DATA
+        )
         try {
             c.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj,
@@ -149,26 +169,87 @@ object Engine {
             )?.use { cur ->
                 val idc = cur.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val tc = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                val dc = cur.getColumnIndex(MediaStore.Audio.Media.DATA)
                 while (cur.moveToNext()) {
                     val u = ContentUris.withAppendedId(
                         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cur.getLong(idc)
                     )
-                    if (have.contains(u)) continue
+                    var f = "Music"
+                    if (dc >= 0) {
+                        val path = cur.getString(dc)
+                        if (path != null) {
+                            val parent = path.substringBeforeLast('/', "")
+                            f = parent.substringAfterLast('/').ifEmpty { "Music" }
+                        }
+                    }
+                    val ex = pos[u]
+                    if (ex != null) {
+                        if (folders[ex] != f) { folders[ex] = f; dirty = true }
+                        continue
+                    }
                     uris.add(u)
                     names.add(cur.getString(tc) ?: "Track")
+                    folders.add(f)
                     added++
                 }
             }
         } catch (e: Exception) {}
-        if (added > 0) saveList()
+        if (added > 0 || dirty) saveList()
         return added
     }
 
     fun saveList() {
         val s = uris.indices.joinToString("\n") {
-            uris[it].toString() + "\t" + names[it].replace('\n', ' ').replace('\t', ' ')
+            uris[it].toString() + "\t" + names[it].replace('\n', ' ').replace('\t', ' ') +
+                "\t" + folders[it].replace('\n', ' ').replace('\t', ' ')
         }
         prefs.edit().putString("list", s).apply()
+    }
+
+    fun savePlaylists() {
+        val s = playlists.entries.joinToString("\n") { e -> e.key + "\t" + e.value.joinToString("\t") }
+        prefs.edit().putString("pl", s).apply()
+    }
+
+    fun createPlaylist(n: String) {
+        if (!playlists.containsKey(n)) {
+            playlists[n] = ArrayList()
+            savePlaylists()
+        }
+    }
+
+    fun addToPlaylist(n: String, gi: Int) {
+        val l = playlists[n] ?: return
+        if (gi !in uris.indices) return
+        val u = uris[gi].toString()
+        if (!l.contains(u)) {
+            l.add(u)
+            savePlaylists()
+        }
+    }
+
+    fun removeFromPlaylist(n: String, gi: Int) {
+        val l = playlists[n] ?: return
+        if (gi !in uris.indices) return
+        l.remove(uris[gi].toString())
+        savePlaylists()
+    }
+
+    fun deletePlaylist(n: String) {
+        playlists.remove(n)
+        savePlaylists()
+    }
+
+    fun playlistIdx(n: String): List<Int> {
+        val l = playlists[n] ?: return emptyList()
+        val m = HashMap<String, Int>()
+        uris.forEachIndexed { i, u -> m[u.toString()] = i }
+        return l.mapNotNull { m[it] }
+    }
+
+    fun playIn(q: List<Int>?, i: Int) {
+        queue = q
+        play(i)
     }
 
     fun play(i: Int) {
@@ -193,12 +274,32 @@ object Engine {
         changed()
     }
 
-    fun next() { if (uris.isNotEmpty()) play((idx + 1) % uris.size) }
+    fun next() {
+        if (uris.isEmpty()) return
+        val q = queue
+        if (q != null && q.isNotEmpty()) {
+            val p = q.indexOf(idx)
+            play(q[(p + 1) % q.size])
+        } else {
+            play((idx + 1) % uris.size)
+        }
+    }
 
     fun prev() {
         if (uris.isEmpty()) return
         val pos = try { mp.currentPosition } catch (e: Exception) { 0 }
-        if (idx >= 0 && pos > 3000) { mp.seekTo(0) } else play((idx - 1 + uris.size) % uris.size)
+        if (idx >= 0 && pos > 3000) {
+            mp.seekTo(0)
+            return
+        }
+        val q = queue
+        if (q != null && q.isNotEmpty()) {
+            val p = q.indexOf(idx)
+            val np = if (p <= 0) q.size - 1 else p - 1
+            play(q[np])
+        } else {
+            play((idx - 1 + uris.size) % uris.size)
+        }
     }
 
     fun remove(i: Int) {
@@ -206,6 +307,8 @@ object Engine {
         if (i == idx) { try { mp.reset() } catch (e: Exception) {}; idx = -1 } else if (i < idx) idx--
         uris.removeAt(i)
         names.removeAt(i)
+        folders.removeAt(i)
+        queue = null
         saveList()
         changed()
     }
@@ -311,6 +414,7 @@ class MainActivity : Activity() {
     private var spin: ObjectAnimator? = null
     private val tabViews = ArrayList<TextView>()
     private val songTexts = ArrayList<TextView>()
+    private val songIdx = ArrayList<Int>()
     private val bandBars = ArrayList<SeekBar>()
     private var bassBar: SeekBar? = null
     private var curTab = 0
@@ -318,6 +422,8 @@ class MainActivity : Activity() {
     private var minL = 0
     private var maxL = 0
     private var artIdx = -2
+    private var openFolder: String? = null
+    private var openList: String? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -527,12 +633,16 @@ class MainActivity : Activity() {
         bar.background = rect(skin.card, 20)
         bar.setPadding(dp(4), dp(4), dp(4), dp(4))
         tabViews.clear()
-        val labels = listOf("🎵  Songs", "🎚  Equalizer", "🎨  Skin")
+        val labels = listOf("Songs", "Folders", "Playlists", "EQ", "Skin")
         labels.forEachIndexed { i, l ->
-            val t = tv(l, 14, skin.sub, false)
+            val t = tv(l, 11, skin.sub, false)
             t.gravity = Gravity.CENTER
             t.setPadding(0, dp(12), 0, dp(12))
-            pressable(t) { show(i) }
+            pressable(t) {
+                if (i == 1) openFolder = null
+                if (i == 2) openList = null
+                show(i)
+            }
             tabViews.add(t)
             bar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
@@ -550,10 +660,14 @@ class MainActivity : Activity() {
 
     private fun show(tab: Int) {
         curTab = tab
+        songTexts.clear()
+        songIdx.clear()
         content.removeAllViews()
         val v = when (tab) {
             0 -> songsView()
-            1 -> eqView()
+            1 -> foldersView()
+            2 -> playlistsView()
+            3 -> eqView()
             else -> skinView()
         }
         content.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -591,39 +705,193 @@ class MainActivity : Activity() {
         return c
     }
 
+    private fun bigButton(label: String, f: () -> Unit): TextView {
+        val b = tv(label, 15, skin.bg, true)
+        b.gravity = Gravity.CENTER
+        b.background = rect(skin.accent, 16)
+        b.setPadding(0, dp(14), 0, dp(14))
+        pressable(b, f)
+        return b
+    }
+
+    private fun backRow(label: String, f: () -> Unit): TextView {
+        val b = tv("←  $label", 15, skin.accent, true)
+        b.setPadding(dp(4), dp(8), dp(4), dp(12))
+        pressable(b, f)
+        return b
+    }
+
+    private fun infoRow(label: String, count: Int, f: () -> Unit, extra: Pair<String, () -> Unit>? = null): LinearLayout {
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.background = rect(skin.card, 14)
+        row.setPadding(dp(14), dp(2), dp(4), dp(2))
+        val t = tv(label, 15, skin.text, true)
+        t.maxLines = 1
+        t.ellipsize = TextUtils.TruncateAt.END
+        t.setPadding(0, dp(14), 0, dp(14))
+        row.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(tv("$count", 13, skin.sub, false))
+        if (extra != null) {
+            val x = tv(extra.first, 16, skin.sub, false)
+            x.setPadding(dp(12), dp(10), dp(12), dp(10))
+            x.setOnClickListener { extra.second() }
+            row.addView(x)
+        } else {
+            row.addView(View(this), LinearLayout.LayoutParams(dp(12), 1))
+        }
+        pressable(row, f)
+        return row
+    }
+
+    private fun songRow(c: LinearLayout, gi: Int, q: List<Int>?, n: Int, vararg acts: Pair<String, () -> Unit>) {
+        val row = LinearLayout(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.background = rect(skin.card, 14)
+        row.setPadding(dp(14), dp(2), dp(4), dp(2))
+        val t = tv(Engine.names[gi], 14, skin.text, false)
+        t.maxLines = 1
+        t.ellipsize = TextUtils.TruncateAt.END
+        t.setPadding(0, dp(12), 0, dp(12))
+        songTexts.add(t)
+        songIdx.add(gi)
+        row.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        for (a in acts) {
+            val x = tv(a.first, 16, skin.sub, false)
+            x.setPadding(dp(12), dp(10), dp(12), dp(10))
+            x.setOnClickListener { a.second() }
+            row.addView(x)
+        }
+        pressable(row) { Engine.playIn(q, gi) }
+        row.alpha = 0f
+        row.animate().alpha(1f).setStartDelay((n * 25).coerceAtMost(400).toLong()).setDuration(250).start()
+        c.addView(row, lp(MATCH, WRAP, 0, 8))
+    }
+
     private fun songsView(): View {
-        songTexts.clear()
         val c = column()
-        val add = tv("＋  Add songs", 15, skin.bg, true)
-        add.gravity = Gravity.CENTER
-        add.background = rect(skin.accent, 16)
-        add.setPadding(0, dp(14), 0, dp(14))
-        pressable(add) { pick() }
-        c.addView(add, lp(MATCH, WRAP, 0, 10))
+        c.addView(bigButton("＋  Add songs") { pick() }, lp(MATCH, WRAP, 0, 10))
         if (Engine.names.isEmpty()) {
             c.addView(tv("No songs yet. Tap the button above to pick songs.", 13, skin.sub, false))
         }
-        Engine.names.forEachIndexed { i, n ->
-            val row = LinearLayout(this)
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.background = rect(skin.card, 14)
-            row.setPadding(dp(14), dp(2), dp(4), dp(2))
-            val t = tv(n, 14, skin.text, false)
-            t.maxLines = 1
-            t.ellipsize = TextUtils.TruncateAt.END
-            t.setPadding(0, dp(12), 0, dp(12))
-            songTexts.add(t)
-            row.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
-            val x = tv("✕", 15, skin.sub, false)
-            x.setPadding(dp(14), dp(10), dp(14), dp(10))
-            x.setOnClickListener { Engine.remove(i); show(0) }
-            row.addView(x)
-            pressable(row) { Engine.play(i) }
-            row.alpha = 0f
-            row.animate().alpha(1f).setStartDelay((i * 25).coerceAtMost(400).toLong()).setDuration(250).start()
-            c.addView(row, lp(MATCH, WRAP, 0, 8))
+        for (i in Engine.names.indices) {
+            songRow(
+                c, i, null, i,
+                Pair("＋") { addToPlaylist(i) },
+                Pair("✕") { Engine.remove(i); show(0) }
+            )
         }
         return scroll(c)
+    }
+
+    private fun foldersView(): View {
+        val c = column()
+        val open = openFolder
+        if (open == null) {
+            val groups = LinkedHashMap<String, ArrayList<Int>>()
+            Engine.folders.forEachIndexed { i, f -> groups.getOrPut(f) { ArrayList() }.add(i) }
+            if (groups.isEmpty()) {
+                c.addView(tv("No folders yet. Allow music access to scan your phone.", 13, skin.sub, false))
+            }
+            for (e in groups.entries.sortedBy { it.key.lowercase() }) {
+                val name = e.key
+                c.addView(infoRow("📁  $name", e.value.size, { openFolder = name; show(1) }), lp(MATCH, WRAP, 0, 8))
+            }
+        } else {
+            val list = ArrayList<Int>()
+            Engine.folders.forEachIndexed { i, f -> if (f == open) list.add(i) }
+            c.addView(backRow(open) { openFolder = null; show(1) })
+            if (list.isNotEmpty()) {
+                c.addView(bigButton("▶  Play all") { Engine.playIn(list, list[0]) }, lp(MATCH, WRAP, 0, 10))
+            }
+            list.forEachIndexed { n, gi ->
+                songRow(c, gi, list, n, Pair("＋") { addToPlaylist(gi) })
+            }
+        }
+        return scroll(c)
+    }
+
+    private fun playlistsView(): View {
+        val c = column()
+        val open = openList
+        if (open == null) {
+            c.addView(bigButton("＋  New playlist") { newPlaylist(-1) }, lp(MATCH, WRAP, 0, 10))
+            if (Engine.playlists.isEmpty()) {
+                c.addView(tv("No playlists yet. Create one, then tap ＋ next to any song to add it.", 13, skin.sub, false))
+            }
+            for (name in Engine.playlists.keys.toList()) {
+                c.addView(
+                    infoRow(
+                        "🎶  $name", Engine.playlistIdx(name).size,
+                        { openList = name; show(2) },
+                        Pair("✕") { confirmDelete(name) }
+                    ),
+                    lp(MATCH, WRAP, 0, 8)
+                )
+            }
+        } else {
+            val list = Engine.playlistIdx(open)
+            c.addView(backRow(open) { openList = null; show(2) })
+            if (list.isNotEmpty()) {
+                c.addView(bigButton("▶  Play all") { Engine.playIn(list, list[0]) }, lp(MATCH, WRAP, 0, 10))
+            } else {
+                c.addView(tv("This playlist is empty. Tap ＋ next to a song in Songs or Folders.", 13, skin.sub, false))
+            }
+            list.forEachIndexed { n, gi ->
+                songRow(c, gi, list, n, Pair("✕") { Engine.removeFromPlaylist(open, gi); show(2) })
+            }
+        }
+        return scroll(c)
+    }
+
+    private fun addToPlaylist(gi: Int) {
+        val names = ArrayList(Engine.playlists.keys)
+        val items = ArrayList<String>()
+        items.addAll(names)
+        items.add("＋  New playlist")
+        AlertDialog.Builder(this)
+            .setTitle("Add to playlist")
+            .setItems(items.toTypedArray()) { _, w ->
+                if (w < names.size) {
+                    Engine.addToPlaylist(names[w], gi)
+                    Toast.makeText(this, "Added to ${names[w]}", Toast.LENGTH_SHORT).show()
+                } else {
+                    newPlaylist(gi)
+                }
+            }
+            .show()
+    }
+
+    private fun newPlaylist(addIdx: Int) {
+        val et = EditText(this)
+        et.hint = "Playlist name"
+        et.setSingleLine()
+        AlertDialog.Builder(this)
+            .setTitle("New playlist")
+            .setView(et)
+            .setPositiveButton("Create") { _, _ ->
+                val n = et.text.toString().trim().replace('\t', ' ').replace('\n', ' ')
+                if (n.isNotEmpty()) {
+                    Engine.createPlaylist(n)
+                    if (addIdx >= 0) Engine.addToPlaylist(n, addIdx)
+                    Toast.makeText(this, "Playlist \"$n\" ready", Toast.LENGTH_SHORT).show()
+                    show(curTab)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun confirmDelete(name: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete playlist?")
+            .setMessage(name)
+            .setPositiveButton("Delete") { _, _ ->
+                Engine.deletePlaylist(name)
+                show(2)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun eqView(): View {
@@ -801,7 +1069,7 @@ class MainActivity : Activity() {
             } else if (s.isRunning) s.pause()
         }
         songTexts.forEachIndexed { k, t ->
-            val on = k == i
+            val on = songIdx[k] == i
             t.setTextColor(if (on) skin.accent else skin.text)
             t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
         }
@@ -834,8 +1102,8 @@ class MainActivity : Activity() {
         val n = Engine.scanAll(this)
         if (n > 0) {
             Toast.makeText(this, "$n songs found", Toast.LENGTH_SHORT).show()
-            show(curTab)
         }
+        show(curTab)
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
@@ -868,6 +1136,7 @@ class MainActivity : Activity() {
             if (Engine.uris.contains(u)) continue
             Engine.uris.add(u)
             Engine.names.add(nameOf(u))
+            Engine.folders.add("Added")
         }
         Engine.saveList()
         if (Engine.idx < 0 && Engine.uris.size > first) Engine.play(first)
