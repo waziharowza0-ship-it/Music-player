@@ -15,10 +15,13 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
@@ -45,6 +48,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -178,7 +182,7 @@ object Engine {
             mp.prepare()
             mp.start()
         } catch (e: Exception) {
-            Toast.makeText(a, "গানটি চালানো যায়নি", Toast.LENGTH_SHORT).show()
+            Toast.makeText(a, "Couldn't play this song", Toast.LENGTH_SHORT).show()
         }
         changed()
     }
@@ -313,6 +317,7 @@ class MainActivity : Activity() {
     private var splashDone = false
     private var minL = 0
     private var maxL = 0
+    private var artIdx = -2
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -472,6 +477,7 @@ class MainActivity : Activity() {
         disc = tv("♪", 26, skin.bg, true)
         disc.gravity = Gravity.CENTER
         disc.background = oval(skin.accent)
+        artIdx = -2
         top.addView(disc, LinearLayout.LayoutParams(dp(64), dp(64)))
         val sp = ObjectAnimator.ofFloat(disc, "rotation", 0f, 360f)
         sp.setDuration(7000)
@@ -588,14 +594,14 @@ class MainActivity : Activity() {
     private fun songsView(): View {
         songTexts.clear()
         val c = column()
-        val add = tv("＋  গান যোগ করুন", 15, skin.bg, true)
+        val add = tv("＋  Add songs", 15, skin.bg, true)
         add.gravity = Gravity.CENTER
         add.background = rect(skin.accent, 16)
         add.setPadding(0, dp(14), 0, dp(14))
         pressable(add) { pick() }
         c.addView(add, lp(MATCH, WRAP, 0, 10))
         if (Engine.names.isEmpty()) {
-            c.addView(tv("এখনো কোনো গান নেই। উপরের বাটনে চেপে গান বাছাই করুন।", 13, skin.sub, false))
+            c.addView(tv("No songs yet. Tap the button above to pick songs.", 13, skin.sub, false))
         }
         Engine.names.forEachIndexed { i, n ->
             val row = LinearLayout(this)
@@ -663,7 +669,7 @@ class MainActivity : Activity() {
                 bands.addView(s)
             }
         } else {
-            bands.addView(tv("এই ফোনে ইকুয়ালাইজার সাপোর্ট নেই", 13, skin.sub, false))
+            bands.addView(tv("Equalizer is not supported on this phone", 13, skin.sub, false))
         }
         c.addView(bands, lp(MATCH, WRAP, 0, 10))
 
@@ -741,12 +747,53 @@ class MainActivity : Activity() {
         return scroll(c)
     }
 
+    private fun updateArt() {
+        val i = Engine.idx
+        if (i == artIdx) return
+        artIdx = i
+        disc.text = "♪"
+        disc.background = oval(skin.accent)
+        if (i !in Engine.uris.indices) return
+        val u = Engine.uris[i]
+        Thread {
+            var bmp: Bitmap? = null
+            try {
+                val r = MediaMetadataRetriever()
+                r.setDataSource(this, u)
+                val data = r.embeddedPicture
+                r.release()
+                if (data != null) {
+                    val o = BitmapFactory.Options()
+                    o.inJustDecodeBounds = true
+                    BitmapFactory.decodeByteArray(data, 0, data.size, o)
+                    var s = 1
+                    while (o.outWidth / (s * 2) >= 300) s *= 2
+                    val o2 = BitmapFactory.Options()
+                    o2.inSampleSize = s
+                    bmp = BitmapFactory.decodeByteArray(data, 0, data.size, o2)
+                }
+            } catch (e: Exception) {}
+            val b = bmp
+            if (b != null) {
+                runOnUiThread {
+                    if (artIdx == i) {
+                        val d = RoundedBitmapDrawableFactory.create(resources, b)
+                        d.isCircular = true
+                        disc.text = ""
+                        disc.background = d
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun sync() {
         val i = Engine.idx
         val playing = Engine.playing()
-        title.text = if (i in Engine.names.indices) Engine.names[i] else "কোনো গান বাছাই করা হয়নি"
-        sub.text = if (playing) "চলছে" else if (i >= 0) "থামানো" else "Songs ট্যাব থেকে গান যোগ করুন"
+        title.text = if (i in Engine.names.indices) Engine.names[i] else "No song selected"
+        sub.text = if (playing) "Playing" else if (i >= 0) "Paused" else "Add songs from the Songs tab"
         playBtn.text = if (playing) "❚❚" else "▶\uFE0E"
+        updateArt()
         val s = spin
         if (s != null) {
             if (playing) {
@@ -786,7 +833,7 @@ class MainActivity : Activity() {
     private fun scanAndRefresh() {
         val n = Engine.scanAll(this)
         if (n > 0) {
-            Toast.makeText(this, "$n টি গান পাওয়া গেছে", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "$n songs found", Toast.LENGTH_SHORT).show()
             show(curTab)
         }
     }
