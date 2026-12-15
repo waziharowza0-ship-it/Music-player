@@ -15,11 +15,11 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
-import androidx.media3.exoplayer.audio.AudioListener
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 
 data class Track(
     val uri: Uri,
@@ -52,16 +52,8 @@ object Engine {
     private val frequencies = TenBandEqualizer.FREQUENCIES
 
     private val presetNames = listOf(
-        "Flat",
-        "Pop",
-        "Rock",
-        "Jazz",
-        "Classical",
-        "Dance",
-        "Bass Boost",
-        "Treble Boost",
-        "Vocal",
-        "Acoustic"
+        "Flat", "Pop", "Rock", "Jazz", "Classical",
+        "Dance", "Bass Boost", "Treble Boost", "Vocal", "Acoustic"
     )
 
     private val presetValues = listOf(
@@ -118,14 +110,16 @@ object Engine {
             RajuRenderersFactory(app, tenBandEq)
         ).build()
 
-        player.addAudioListener(object : AudioListener {
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioSessionIdChanged(
+                eventTime: AnalyticsListener.EventTime,
+                audioSessionId: Int
+            ) {
                 attachEffects(audioSessionId)
             }
         })
 
         player.addListener(object : Player.Listener {
-
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     onCompletion()
@@ -143,7 +137,7 @@ object Engine {
         })
     }
 
-    // ---------------- EQUALIZER ----------------
+    // EQUALIZER
 
     private fun loadSavedEq() {
         val values = FloatArray(10) { index ->
@@ -164,14 +158,12 @@ object Engine {
 
     fun eqBands(): Int = 10
 
-    fun eqHz(i: Int): Int =
-        frequencies.getOrElse(i) { 0 }
+    fun eqHz(i: Int): Int = frequencies.getOrElse(i) { 0 }
 
     fun eqLevel(i: Int): Int =
         (tenBandEq.getBandGain(i) * 100).toInt()
 
-    fun eqRange(): IntArray =
-        intArrayOf(-1200, 1200)
+    fun eqRange(): IntArray = intArrayOf(-1200, 1200)
 
     fun eqPresetNames(): List<String> {
         val saved = getSavedEqPresets().keys.sorted()
@@ -200,8 +192,7 @@ object Engine {
         val values = presetValues[i]
         tenBandEq.setAllGains(values)
 
-        val edit = prefs.edit()
-            .putInt("preset", i)
+        val edit = prefs.edit().putInt("preset", i)
 
         for (band in 0 until 10) {
             edit.putFloat("softwareEq$band", values[band])
@@ -223,7 +214,7 @@ object Engine {
         notifyChanged()
     }
 
-    // Custom named presets
+    // CUSTOM PRESETS
 
     fun getSavedEqPresets(): Map<String, FloatArray> {
         val result = LinkedHashMap<String, FloatArray>()
@@ -301,7 +292,7 @@ object Engine {
         return true
     }
 
-    // ---------------- BASS BOOST ----------------
+    // BASS BOOST
 
     private fun attachEffects(sessionId: Int) {
         releaseEffects()
@@ -361,7 +352,7 @@ object Engine {
         notifyChanged()
     }
 
-    // ---------------- 3D VIRTUALIZER ----------------
+    // 3D VIRTUALIZER
 
     fun virtualizerAvailable(): Boolean = virtualizer != null
     fun virtualizerValue(): Int = virtualizerStrength
@@ -393,7 +384,7 @@ object Engine {
         notifyChanged()
     }
 
-    // ---------------- PLAYBACK ----------------
+    // PLAYBACK
 
     fun currentTrack(): Track? = queue.getOrNull(pos)
 
@@ -562,7 +553,7 @@ object Engine {
         notifyChanged()
     }
 
-    // ---------------- FAVORITES ----------------
+    // FAVORITES
 
     private fun favKeys(): MutableSet<String> =
         HashSet(prefs.getStringSet("favs", emptySet()) ?: emptySet())
@@ -585,7 +576,7 @@ object Engine {
         return tracks.filter { saved.contains(it.uri.toString()) }
     }
 
-    // ---------------- SCANNING ----------------
+    // SCANNING
 
     fun scan(onDone: (Int) -> Unit) {
         Thread {
@@ -655,7 +646,7 @@ object Engine {
         }.start()
     }
 
-    // ---------------- LISTENERS ----------------
+    // LISTENERS
 
     fun addListener(l: () -> Unit) {
         if (!listeners.contains(l)) listeners.add(l)
