@@ -31,8 +31,10 @@ import android.graphics.drawable.Icon
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
 import android.net.Uri
@@ -249,6 +251,137 @@ class VizView(ctx: Context) : View(ctx) {
     }
 }
 
+class EqBandsView(ctx: Context) : View(ctx) {
+    private var labels: Array<String> = arrayOf()
+    private var gains = FloatArray(0)
+    private var accent = Color.WHITE
+    private var textCol = Color.GRAY
+    private val maxDb = 12f
+    var onChange: ((Int, Float) -> Unit)? = null
+    var onEnd: (() -> Unit)? = null
+    var onTip: ((Int, Float) -> Unit)? = null
+    private val den = ctx.resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rf = RectF()
+    private var lastBand = -1
+    private var lastGain = 0f
+    private var active = -1
+
+    fun setup(l: Array<String>, g: FloatArray, acc: Int, txt: Int) {
+        labels = l
+        gains = g
+        accent = acc
+        textCol = txt
+        invalidate()
+    }
+
+    private fun al(c: Int, a: Int): Int = (c and 0x00FFFFFF) or (a shl 24)
+
+    override fun onDraw(c: Canvas) {
+        val n = gains.size
+        if (n == 0) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val left = 30f * den
+        val right = w - 4f * den
+        val top = 8f * den
+        val bottom = h - 22f * den
+        if (right <= left || bottom <= top) return
+        val mid = (top + bottom) / 2f
+        val slot = (right - left) / n
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = den
+        for (k in -2..2) {
+            val y = mid - k * (bottom - top) / 4f
+            p.color = al(textCol, if (k == 0) 0x80 else 0x30)
+            c.drawLine(left, y, right, y, p)
+        }
+        p.style = Paint.Style.FILL
+        p.textSize = 9f * den
+        p.textAlign = Paint.Align.RIGHT
+        p.color = al(textCol, 0xE0)
+        c.drawText("+12", left - 4f * den, top + 3f * den, p)
+        c.drawText("0", left - 4f * den, mid + 3f * den, p)
+        c.drawText("-12", left - 4f * den, bottom + 3f * den, p)
+        val bw = minOf(slot * 0.55f, 11f * den)
+        val knob = maxOf(bw * 0.8f, 4f * den)
+        p.textAlign = Paint.Align.CENTER
+        for (i in 0 until n) {
+            val cx = left + slot * (i + 0.5f)
+            p.color = al(textCol, 0x28)
+            rf.set(cx - bw / 2f, top, cx + bw / 2f, bottom)
+            c.drawRoundRect(rf, bw / 2f, bw / 2f, p)
+            val y = mid - gains[i] / maxDb * (bottom - top) / 2f
+            p.color = if (i == active) accent else al(accent, 0xC0)
+            if (y < mid) rf.set(cx - bw / 2f, y, cx + bw / 2f, mid) else rf.set(cx - bw / 2f, mid, cx + bw / 2f, y)
+            c.drawRoundRect(rf, bw / 2f, bw / 2f, p)
+            p.color = accent
+            c.drawCircle(cx, y, knob, p)
+            if (n <= 12 || i % 3 == 0) {
+                p.color = al(textCol, 0xE0)
+                p.textSize = (if (n <= 12) 10f else 9f) * den
+                c.drawText(labels.getOrElse(i) { "" }, cx, h - 6f * den, p)
+            }
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (gains.isEmpty()) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                lastBand = -1
+                touch(e.x, e.y)
+            }
+            MotionEvent.ACTION_MOVE -> touch(e.x, e.y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                active = -1
+                lastBand = -1
+                invalidate()
+                onEnd?.invoke()
+            }
+        }
+        return true
+    }
+
+    private fun touch(x: Float, y: Float) {
+        val n = gains.size
+        val left = 30f * den
+        val right = width - 4f * den
+        val top = 8f * den
+        val bottom = height - 22f * den
+        if (right <= left || bottom <= top) return
+        val slot = (right - left) / n
+        val b = ((x - left) / slot).toInt().coerceIn(0, n - 1)
+        var g = maxDb - (y - top) / (bottom - top) * 2f * maxDb
+        g = (Math.round(g * 2f) / 2f).coerceIn(-maxDb, maxDb)
+        if (Math.abs(g) < 0.5f) g = 0f
+        active = b
+        if (lastBand >= 0 && lastBand != b) {
+            val step = if (b > lastBand) 1 else -1
+            var k = lastBand + step
+            while (k != b + step) {
+                val t = (k - lastBand).toFloat() / (b - lastBand)
+                val gi = lastGain + (g - lastGain) * t
+                setBand(k, Math.round(gi * 2f) / 2f)
+                k += step
+            }
+        } else {
+            setBand(b, g)
+        }
+        lastBand = b
+        lastGain = g
+        onTip?.invoke(b, g)
+        invalidate()
+    }
+
+    private fun setBand(i: Int, g: Float) {
+        gains[i] = g
+        onChange?.invoke(i, g)
+    }
+}
+
 object Engine {
     var mp = MediaPlayer()
     var other = MediaPlayer()
@@ -257,6 +390,8 @@ object Engine {
     var bb: BassBoost? = null
     var vz: Virtualizer? = null
     var le: LoudnessEnhancer? = null
+    var rv: PresetReverb? = null
+    var dp: DynamicsProcessing? = null
     val uris = ArrayList<Uri>()
     val names = ArrayList<String>()
     val folders = ArrayList<String>()
@@ -268,6 +403,31 @@ object Engine {
     var listener: (() -> Unit)? = null
     private var app: Context? = null
     lateinit var prefs: SharedPreferences
+
+    val F10 = floatArrayOf(31.5f, 63f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
+    val L10 = arrayOf("31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+    val F31 = floatArrayOf(
+        20f, 25f, 31.5f, 40f, 50f, 63f, 80f, 100f, 125f, 160f,
+        200f, 250f, 315f, 400f, 500f, 630f, 800f, 1000f, 1250f, 1600f,
+        2000f, 2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
+    )
+    val L31 = arrayOf(
+        "20", "25", "31", "40", "50", "63", "80", "100", "125", "160",
+        "200", "250", "315", "400", "500", "630", "800", "1k", "1.2k", "1.6k",
+        "2k", "2.5k", "3.1k", "4k", "5k", "6.3k", "8k", "10k", "12k", "16k", "20k"
+    )
+    val g10 = FloatArray(10)
+    val g31 = FloatArray(31)
+    var eqMode = 0
+    var toneBass = 0
+    var toneTreble = 0
+    val RV_NAMES = arrayOf("Small room", "Medium room", "Large room", "Medium hall", "Large hall", "Plate")
+    val RV_PRESETS = shortArrayOf(
+        PresetReverb.PRESET_SMALLROOM, PresetReverb.PRESET_MEDIUMROOM, PresetReverb.PRESET_LARGEROOM,
+        PresetReverb.PRESET_MEDIUMHALL, PresetReverb.PRESET_LARGEHALL, PresetReverb.PRESET_PLATE
+    )
+    var rvType = 3
+    var rvAmt = 0
 
     private val hand = Handler(Looper.getMainLooper())
     private var fading = false
@@ -308,17 +468,21 @@ object Engine {
         try { bb = BassBoost(0, sid).also { it.enabled = true } } catch (e: Exception) {}
         try { vz = Virtualizer(0, sid).also { it.enabled = true } } catch (e: Exception) {}
         try { le = LoudnessEnhancer(sid).also { it.enabled = true } } catch (e: Exception) {}
+        try { rv = PresetReverb(0, 0) } catch (e: Exception) {}
         try {
-            val q = eq
-            if (q != null) {
-                for (i in 0 until q.numberOfBands.toInt()) {
-                    if (prefs.contains("b$i")) q.setBandLevel(i.toShort(), prefs.getInt("b$i", 0).toShort())
-                }
-            }
             bb?.setStrength(prefs.getInt("bb", 250).toShort())
             vz?.setStrength(prefs.getInt("vz", 0).toShort())
             le?.setTargetGain(prefs.getInt("le", 0))
         } catch (e: Exception) {}
+        eqMode = prefs.getInt("eqm", if (Build.VERSION.SDK_INT >= 28) 1 else 0)
+        loadGains("g10", g10)
+        loadGains("g31", g31)
+        toneBass = prefs.getInt("tb", 0)
+        toneTreble = prefs.getInt("tt", 0)
+        rvType = prefs.getInt("rvt", 3).coerceIn(0, 5)
+        rvAmt = prefs.getInt("rva", 0).coerceIn(0, 100)
+        rebuildEq()
+        setReverb(rvType, rvAmt)
         mp.setOnCompletionListener { onComplete(it) }
         other.setOnCompletionListener { onComplete(it) }
         val saved = prefs.getString("list", "") ?: ""
@@ -362,10 +526,234 @@ object Engine {
         }
     }
 
-    fun setBand(i: Int, level: Int) {
-        try { eq?.setBandLevel(i.toShort(), level.toShort()) } catch (e: Exception) {}
-        prefs.edit().putInt("b$i", level).apply()
+    private fun bindSession(p: MediaPlayer) {
+        try { if (p.audioSessionId != sid) p.audioSessionId = sid } catch (e: Exception) {}
     }
+
+    // ---------- Equalizer (basic / 10 band / 31 band) ----------
+
+    private fun ln(x: Float): Float = Math.log(x.toDouble()).toFloat()
+
+    private fun loadGains(key: String, arr: FloatArray) {
+        val s = prefs.getString(key, "") ?: ""
+        if (s.isEmpty()) return
+        val p = s.split(",")
+        for (i in arr.indices) {
+            if (i < p.size) arr[i] = p[i].toFloatOrNull() ?: 0f
+        }
+    }
+
+    private fun saveGains(key: String, arr: FloatArray) {
+        prefs.edit().putString(key, arr.joinToString(",")).apply()
+    }
+
+    fun saveGainsNow() {
+        saveGains("g10", g10)
+        saveGains("g31", g31)
+    }
+
+    fun freqs(): FloatArray = if (eqMode == 2) F31 else F10
+
+    fun gains(): FloatArray = if (eqMode == 2) g31 else g10
+
+    fun activeMode(): Int = if (dp != null) eqMode else 0
+
+    private fun toneAt(f: Float): Float {
+        val b = if (f <= 100f) 1f else if (f >= 1000f) 0f else 1f - ln(f / 100f) / ln(10f)
+        val t = if (f <= 1500f) 0f else if (f >= 10000f) 1f else ln(f / 1500f) / ln(10000f / 1500f)
+        return toneBass * b + toneTreble * t
+    }
+
+    private fun releaseDp() {
+        try { dp?.release() } catch (e: Throwable) {}
+        dp = null
+    }
+
+    @androidx.annotation.RequiresApi(28)
+    private fun buildDp() {
+        val n = freqs().size
+        val cfg = try {
+            DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+                true, n, false, 0, false, 0, true
+            ).build()
+        } catch (e: Exception) {
+            DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+                true, n, false, 0, false, 0, false
+            ).build()
+        }
+        val d = DynamicsProcessing(0, sid, cfg)
+        try {
+            d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
+        } catch (e: Exception) {}
+        d.enabled = true
+        dp = d
+    }
+
+    @androidx.annotation.RequiresApi(28)
+    private fun applyDpBand(i: Int) {
+        val d = dp ?: return
+        val f = freqs()
+        val g = gains()
+        if (i !in f.indices) return
+        val cut = if (i < f.size - 1) Math.sqrt((f[i] * f[i + 1]).toDouble()).toFloat() else 20000f
+        val gain = (g[i] + toneAt(f[i])).coerceIn(-15f, 15f)
+        try {
+            d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cut, gain))
+        } catch (e: Exception) {}
+    }
+
+    @androidx.annotation.RequiresApi(28)
+    private fun applyDpAll() {
+        val f = freqs()
+        for (i in f.indices) applyDpBand(i)
+    }
+
+    private fun applyBasic() {
+        val q = eq ?: return
+        try {
+            val r = q.bandLevelRange
+            val lo = r[0].toInt()
+            val hi = r[1].toInt()
+            for (i in 0 until q.numberOfBands.toInt()) {
+                val base = prefs.getInt("b$i", 0)
+                val hz = q.getCenterFreq(i.toShort()) / 1000f
+                val lvl = (base + toneAt(hz) * 100f).toInt().coerceIn(lo, hi)
+                q.setBandLevel(i.toShort(), lvl.toShort())
+            }
+        } catch (e: Exception) {}
+    }
+
+    fun applyEq() {
+        if (dp != null && Build.VERSION.SDK_INT >= 28) applyDpAll() else applyBasic()
+    }
+
+    fun applyEqBand(i: Int) {
+        if (dp != null && Build.VERSION.SDK_INT >= 28) applyDpBand(i)
+    }
+
+    fun rebuildEq() {
+        releaseDp()
+        var ok = false
+        if (eqMode != 0 && Build.VERSION.SDK_INT >= 28) {
+            ok = try { buildDp(); true } catch (e: Throwable) { releaseDp(); false }
+        }
+        if (!ok) eqMode = 0
+        try { eq?.enabled = !ok } catch (e: Exception) {}
+        applyEq()
+    }
+
+    fun setEqMode(m: Int): Boolean {
+        if (m != 0 && Build.VERSION.SDK_INT < 28) return false
+        eqMode = m
+        prefs.edit().putInt("eqm", m).apply()
+        rebuildEq()
+        if (m != 0 && dp == null) {
+            prefs.edit().putInt("eqm", 0).apply()
+            return false
+        }
+        return true
+    }
+
+    fun setGain(i: Int, db: Float) {
+        val g = gains()
+        if (i !in g.indices) return
+        g[i] = db
+        applyEqBand(i)
+    }
+
+    fun resetGains() {
+        gains().fill(0f)
+        applyEq()
+        saveGainsNow()
+    }
+
+    fun setTone(bass: Int, treble: Int) {
+        toneBass = bass
+        toneTreble = treble
+        prefs.edit().putInt("tb", bass).putInt("tt", treble).apply()
+        applyEq()
+    }
+
+    private fun fall(x: Float, a: Float, b: Float): Float =
+        if (x <= a) 1f else if (x >= b) 0f else (b - x) / (b - a)
+
+    private fun rise(x: Float, a: Float, b: Float): Float = 1f - fall(x, a, b)
+
+    private fun presetDb(kind: Int, f: Float): Float {
+        val lf = ln(f) / ln(10f)
+        return when (kind) {
+            1 -> 7f * fall(lf, 2.0f, 2.8f)
+            2 -> 4f * fall(lf, 1.9f, 2.5f) - 2.5f * (rise(lf, 2.4f, 2.8f) * fall(lf, 3.1f, 3.5f)) +
+                4.5f * rise(lf, 3.5f, 3.95f)
+            3 -> -3f * fall(lf, 1.8f, 2.3f) + 4f * (rise(lf, 2.7f, 3.1f) * fall(lf, 3.6f, 4.0f)) -
+                1.5f * rise(lf, 3.9f, 4.2f)
+            4 -> 6f * rise(lf, 3.4f, 3.95f)
+            else -> 0f
+        }
+    }
+
+    fun applyPreset(kind: Int) {
+        if (activeMode() != 0) {
+            val f = freqs()
+            val g = gains()
+            for (i in f.indices) {
+                g[i] = (Math.round(presetDb(kind, f[i]) * 2f) / 2f).coerceIn(-12f, 12f)
+            }
+            applyEq()
+            saveGainsNow()
+        } else {
+            val q = eq
+            if (q != null) {
+                try {
+                    val r = q.bandLevelRange
+                    for (i in 0 until q.numberOfBands.toInt()) {
+                        val hz = q.getCenterFreq(i.toShort()) / 1000f
+                        val lvl = (presetDb(kind, hz) * 100f).toInt().coerceIn(r[0].toInt(), r[1].toInt())
+                        prefs.edit().putInt("b$i", lvl).apply()
+                    }
+                } catch (e: Exception) {}
+                applyBasic()
+            }
+        }
+        if (kind == 1) setBass(700)
+    }
+
+    fun setBand(i: Int, level: Int) {
+        prefs.edit().putInt("b$i", level).apply()
+        val q = eq ?: return
+        try {
+            val r = q.bandLevelRange
+            val hz = q.getCenterFreq(i.toShort()) / 1000f
+            val lvl = (level + toneAt(hz) * 100f).toInt().coerceIn(r[0].toInt(), r[1].toInt())
+            q.setBandLevel(i.toShort(), lvl.toShort())
+        } catch (e: Exception) {}
+    }
+
+    // ---------- Reverb ----------
+
+    private fun attachReverb(p: MediaPlayer) {
+        val r = rv ?: return
+        try {
+            p.attachAuxEffect(r.id)
+            p.setAuxEffectSendLevel(rvAmt / 100f)
+        } catch (e: Exception) {}
+    }
+
+    fun setReverb(type: Int, amt: Int) {
+        rvType = type.coerceIn(0, 5)
+        rvAmt = amt.coerceIn(0, 100)
+        prefs.edit().putInt("rvt", rvType).putInt("rva", rvAmt).apply()
+        val r = rv ?: return
+        try { r.preset = RV_PRESETS[rvType] } catch (e: Exception) {}
+        try { r.enabled = rvAmt > 0 } catch (e: Exception) {}
+        try { mp.setAuxEffectSendLevel(rvAmt / 100f) } catch (e: Exception) {}
+        try { other.setAuxEffectSendLevel(rvAmt / 100f) } catch (e: Exception) {}
+    }
+
+    // ---------- Other effects ----------
+
     fun setBass(v: Int) {
         try { bb?.setStrength(v.toShort()) } catch (e: Exception) {}
         prefs.edit().putInt("bb", v).apply()
@@ -516,9 +904,11 @@ object Engine {
         try { other.reset() } catch (e: Exception) {}
         if (n < 0 || n !in uris.indices) return
         try {
+            bindSession(other)
             other.setVolume(1f, 1f)
             other.setWakeMode(a, PowerManager.PARTIAL_WAKE_LOCK)
             other.setDataSource(a, uris[n])
+            attachReverb(other)
             other.setOnPreparedListener {
                 if (tk == prepToken && !fading) {
                     nextReady = true
@@ -616,8 +1006,10 @@ object Engine {
         idx = i
         try {
             mp.reset()
+            bindSession(mp)
             mp.setWakeMode(a, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setDataSource(a, uris[i])
+            attachReverb(mp)
             mp.prepare()
             mp.start()
         } catch (e: Exception) {
@@ -792,8 +1184,6 @@ class MainActivity : Activity() {
     private val tabViews = ArrayList<TextView>()
     private val songTexts = ArrayList<TextView>()
     private val songIdx = ArrayList<Int>()
-    private val bandBars = ArrayList<SeekBar>()
-    private var bassBar: SeekBar? = null
     private var curTab = 0
     private var splashDone = false
     private var minL = 0
@@ -1549,52 +1939,153 @@ class MainActivity : Activity() {
 
     private fun xfLabel(s: Int): String = if (s == 0) "Off" else "$s s"
 
-    private fun eqView(): View {
-        val c = column()
-        val pr = LinearLayout(this)
-        listOf("Flat", "Bass", "Rock", "Vocal").forEachIndexed { i, n ->
-            val b = tv(n, 14, skin.text, true)
+    private fun dbInt(d: Int): String = (if (d > 0) "+" else "") + d + " dB"
+
+    private fun dbLabel(g: Float): String {
+        val whole = g == Math.floor(g.toDouble()).toFloat()
+        return (if (g > 0f) "+" else "") + (if (whole) g.toInt().toString() else g.toString()) + " dB"
+    }
+
+    private fun hzLabel(f: Float): String {
+        val v = if (f >= 1000f) f / 1000f else f
+        val whole = v == Math.floor(v.toDouble()).toFloat()
+        return (if (whole) v.toInt().toString() else v.toString()) + (if (f >= 1000f) " kHz" else " Hz")
+    }
+
+    private fun chipRow(labels: List<String>, selected: Int, onPick: (Int) -> Unit): LinearLayout {
+        val row = LinearLayout(this)
+        labels.forEachIndexed { i, n ->
+            val on = i == selected
+            val b = tv(n, 13, if (on) skin.bg else skin.text, true)
             b.gravity = Gravity.CENTER
-            b.background = rect(skin.card, 14)
+            b.background = rect(if (on) skin.accent else skin.card, 14)
             b.setPadding(0, dp(12), 0, dp(12))
-            pressable(b) { preset(i) }
+            pressable(b) { onPick(i) }
             val p = LinearLayout.LayoutParams(0, WRAP, 1f)
             p.setMargins(dp(3), 0, dp(3), 0)
-            pr.addView(b, p)
+            row.addView(b, p)
         }
-        c.addView(pr, lp(MATCH, WRAP, 0, 10))
+        return row
+    }
 
-        val q = Engine.eq
-        val bands = cardBox()
-        bands.addView(tv("Equalizer", 16, skin.text, true))
-        bandBars.clear()
-        if (q != null) {
-            for (i in 0 until q.numberOfBands.toInt()) {
-                val bi = i.toShort()
-                val hz = q.getCenterFreq(bi) / 1000
-                val label = if (hz >= 1000) "${hz / 1000} kHz" else "$hz Hz"
-                val rowTop = LinearLayout(this)
-                val l = tv(label, 13, skin.text, false)
-                val db = tv("", 12, skin.sub, false)
-                rowTop.addView(l, LinearLayout.LayoutParams(0, WRAP, 1f))
-                rowTop.addView(db)
-                val s = SeekBar(this)
-                tint(s)
-                s.max = maxL - minL
-                s.progress = q.getBandLevel(bi) - minL
-                db.text = "${(s.progress + minL) / 100} dB"
-                onSeek(s) { p, u ->
-                    db.text = "${(p + minL) / 100} dB"
-                    if (u) Engine.setBand(i, p + minL)
+    private fun toneSlider(parent: LinearLayout, label: String, init: Int, f: (Int) -> Unit) {
+        val head = LinearLayout(this)
+        val v = tv(dbInt(init), 12, skin.sub, false)
+        head.addView(tv(label, 14, skin.text, false), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(v)
+        val s = SeekBar(this)
+        tint(s)
+        s.max = 20
+        s.progress = init + 10
+        onSeek(s) { p, u ->
+            v.text = dbInt(p - 10)
+            if (u) f(p - 10)
+        }
+        parent.addView(head, lp(MATCH, WRAP, 10, 0))
+        parent.addView(s)
+    }
+
+    private fun eqView(): View {
+        val c = column()
+        val mode = Engine.activeMode()
+
+        c.addView(
+            chipRow(listOf("Basic", "10 band", "31 band"), mode) { m ->
+                if (!Engine.setEqMode(m)) {
+                    Toast.makeText(this, "Advanced EQ needs Android 9+ and phone support", Toast.LENGTH_LONG).show()
                 }
-                bandBars.add(s)
-                bands.addView(rowTop, lp(MATCH, WRAP, 10, 0))
-                bands.addView(s)
+                show(3)
+            },
+            lp(MATCH, WRAP, 0, 10)
+        )
+        c.addView(
+            chipRow(listOf("Flat", "Bass", "Rock", "Vocal", "Treble"), -1) { k ->
+                Engine.applyPreset(k)
+                show(3)
+            },
+            lp(MATCH, WRAP, 0, 10)
+        )
+
+        val bands = cardBox()
+        if (mode != 0) {
+            val nb = if (mode == 2) 31 else 10
+            val head = LinearLayout(this)
+            head.gravity = Gravity.CENTER_VERTICAL
+            head.addView(tv("Equalizer  •  $nb bands", 16, skin.text, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+            val reset = tv("Reset", 13, skin.accent, true)
+            reset.setPadding(dp(10), dp(6), dp(4), dp(6))
+            head.addView(reset)
+            bands.addView(head)
+            val tip = tv("Drag the bars. Slide a finger across to shape the curve.", 12, skin.sub, false)
+            bands.addView(tip, lp(MATCH, WRAP, 2, 8))
+            val fr = Engine.freqs()
+            val ev = EqBandsView(this)
+            ev.setup(if (mode == 2) Engine.L31 else Engine.L10, Engine.gains(), skin.accent, skin.sub)
+            ev.onChange = { i, g -> Engine.setGain(i, g) }
+            ev.onEnd = { Engine.saveGainsNow() }
+            ev.onTip = { i, g -> tip.text = hzLabel(fr[i]) + "   " + dbLabel(g) }
+            reset.setOnClickListener {
+                Engine.resetGains()
+                show(3)
             }
+            bands.addView(ev, lp(MATCH, dp(240), 0, 0))
         } else {
-            bands.addView(tv("Equalizer is not supported on this phone", 13, skin.sub, false))
+            bands.addView(tv("Equalizer  •  basic (built-in)", 16, skin.text, true))
+            val q = Engine.eq
+            if (q != null) {
+                for (i in 0 until q.numberOfBands.toInt()) {
+                    val bi = i.toShort()
+                    val hz = q.getCenterFreq(bi) / 1000
+                    val label = if (hz >= 1000) "${hz / 1000} kHz" else "$hz Hz"
+                    val rowTop = LinearLayout(this)
+                    val l = tv(label, 13, skin.text, false)
+                    val db = tv("", 12, skin.sub, false)
+                    rowTop.addView(l, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    rowTop.addView(db)
+                    val s = SeekBar(this)
+                    tint(s)
+                    s.max = maxL - minL
+                    s.progress = (Engine.prefs.getInt("b$i", 0) - minL).coerceIn(0, maxL - minL)
+                    db.text = "${(s.progress + minL) / 100} dB"
+                    onSeek(s) { p, u ->
+                        db.text = "${(p + minL) / 100} dB"
+                        if (u) Engine.setBand(i, p + minL)
+                    }
+                    bands.addView(rowTop, lp(MATCH, WRAP, 10, 0))
+                    bands.addView(s)
+                }
+            } else {
+                bands.addView(tv("Equalizer is not supported on this phone", 13, skin.sub, false))
+            }
         }
         c.addView(bands, lp(MATCH, WRAP, 0, 10))
+
+        val tone = cardBox()
+        tone.addView(tv("Tone", 16, skin.text, true))
+        toneSlider(tone, "Bass", Engine.toneBass) { Engine.setTone(it, Engine.toneTreble) }
+        toneSlider(tone, "Treble", Engine.toneTreble) { Engine.setTone(Engine.toneBass, it) }
+        c.addView(tone, lp(MATCH, WRAP, 0, 10))
+
+        val rvc = cardBox()
+        rvc.addView(tv("Reverb", 16, skin.text, true))
+        if (Engine.rv == null) {
+            rvc.addView(tv("Reverb isn't supported on this phone", 12, skin.sub, false), lp(MATCH, WRAP, 6, 0))
+        } else {
+            val typeRow = tv("Type:  " + Engine.RV_NAMES[Engine.rvType] + "  ▾", 14, skin.accent, true)
+            typeRow.setPadding(0, dp(10), 0, dp(6))
+            pressable(typeRow) {
+                AlertDialog.Builder(this)
+                    .setTitle("Reverb type")
+                    .setItems(Engine.RV_NAMES) { _, w ->
+                        Engine.setReverb(w, Engine.rvAmt)
+                        show(3)
+                    }
+                    .show()
+            }
+            rvc.addView(typeRow)
+            fx(rvc, "Amount", 100, Engine.rvAmt) { Engine.setReverb(Engine.rvType, it) }
+        }
+        c.addView(rvc, lp(MATCH, WRAP, 0, 10))
 
         val pb = cardBox()
         pb.addView(tv("Playback", 16, skin.text, true))
@@ -1618,12 +2109,13 @@ class MainActivity : Activity() {
         )
         c.addView(pb, lp(MATCH, WRAP, 0, 10))
 
-        val fx = cardBox()
-        fx.addView(tv("Effects", 16, skin.text, true))
-        bassBar = fx(fx, "Bass boost", 1000, Engine.prefs.getInt("bb", 250)) { Engine.setBass(it) }
-        fx(fx, "Surround (3D)", 1000, Engine.prefs.getInt("vz", 0)) { Engine.setSurround(it) }
-        fx(fx, "Loudness", 1000, Engine.prefs.getInt("le", 0)) { Engine.setLoud(it) }
-        c.addView(fx)
+        val fxc = cardBox()
+        fxc.addView(tv("Effects", 16, skin.text, true))
+        fx(fxc, "Bass boost", 1000, Engine.prefs.getInt("bb", 250)) { Engine.setBass(it) }
+        fx(fxc, "Stereo enhance (3D)", 1000, Engine.prefs.getInt("vz", 0)) { Engine.setSurround(it) }
+        fx(fxc, "Loudness", 1000, Engine.prefs.getInt("le", 0)) { Engine.setLoud(it) }
+        fxc.addView(tv("Stereo enhance works best with headphones.", 12, skin.sub, false), lp(MATCH, WRAP, 8, 0))
+        c.addView(fxc)
         return scroll(c)
     }
 
@@ -1643,26 +2135,6 @@ class MainActivity : Activity() {
         parent.addView(head, lp(MATCH, WRAP, 10, 0))
         parent.addView(s)
         return s
-    }
-
-    private fun preset(kind: Int) {
-        val n = bandBars.size
-        for (i in 0 until n) {
-            val t = if (n > 1) i.toFloat() / (n - 1) else 0f
-            val f = when (kind) {
-                1 -> if (t < 0.5f) 0.8f - t * 1.2f else 0f
-                2 -> if (t < 0.3f || t > 0.7f) 0.5f else -0.2f
-                3 -> if (t in 0.3f..0.8f) 0.5f else -0.2f
-                else -> 0f
-            }
-            val level = (f * maxL).toInt().coerceIn(minL, maxL)
-            Engine.setBand(i, level)
-            bandBars[i].progress = level - minL
-        }
-        if (kind == 1) {
-            Engine.setBass(700)
-            bassBar?.progress = 700
-        }
     }
 
     private fun skinView(): View {
