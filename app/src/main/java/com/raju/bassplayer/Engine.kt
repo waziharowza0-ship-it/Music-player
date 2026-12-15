@@ -1,3 +1,4 @@
+
 package com.raju.bassplayer
 
 import android.content.ContentUris
@@ -11,13 +12,21 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
 
-data class Track(val uri: Uri, val title: String, val artist: String, val folder: String)
+data class Track(
+    val uri: Uri,
+    val title: String,
+    val artist: String,
+    val folder: String
+)
 
 object Engine {
     private lateinit var app: Context
     private lateinit var prefs: SharedPreferences
     private lateinit var player: MediaPlayer
+
     private var eq: Equalizer? = null
+    private var eqEnabled = true
+
     private val main = Handler(Looper.getMainLooper())
     private val listeners = ArrayList<() -> Unit>()
 
@@ -29,145 +38,266 @@ object Engine {
     private var pos = -1
     private var errors = 0
 
-    var repeat = 0          // 0 = off, 1 = all, 2 = one
+    var repeat = 0
         private set
+
     var shuffle = false
         private set
 
     val isPlaying: Boolean
-        get() = try { player.isPlaying } catch (e: Exception) { false }
+        get() = try {
+            player.isPlaying
+        } catch (_: Exception) {
+            false
+        }
 
     fun init(c: Context) {
         if (::app.isInitialized) return
+
         app = c.applicationContext
         prefs = app.getSharedPreferences("bp", Context.MODE_PRIVATE)
+
         repeat = prefs.getInt("repeat", 0)
         shuffle = prefs.getBoolean("shuffle", false)
+        eqEnabled = prefs.getBoolean("eqEnabled", true)
 
         player = MediaPlayer()
+
         player.setOnPreparedListener {
-            errors = 0
+            attachEqualizer()
             it.start()
             notifyChanged()
         }
-        player.setOnCompletionListener { onCompletion() }
+
+        player.setOnCompletionListener {
+            onCompletion()
+        }
+
         player.setOnErrorListener { _, _, _ ->
             skipOnError()
             true
         }
-        setupEq()
     }
 
-    // ---------- Equalizer ----------
+    // ---------------- EQUALIZER ----------------
 
-    private fun setupEq() {
+    private fun attachEqualizer() {
+        releaseEqualizer()
+
         try {
-            val e = Equalizer(0, player.audioSessionId)
-            e.enabled = true
-            eq = e
-            val preset = prefs.getInt("preset", -1)
-            if (preset >= 0 && preset < e.numberOfPresets.toInt()) {
-                e.usePreset(preset.toShort())
+            val effect = Equalizer(0, player.audioSessionId)
+            eq = effect
+
+            val savedPreset = prefs.getInt("preset", -1)
+
+            if (savedPreset >= 0 &&
+                savedPreset < effect.numberOfPresets.toInt()
+            ) {
+                effect.usePreset(savedPreset.toShort())
             } else {
-                val r = e.bandLevelRange
-                for (b in 0 until e.numberOfBands.toInt()) {
-                    val lvl = prefs.getInt("band$b", 0).coerceIn(r[0].toInt(), r[1].toInt())
-                    e.setBandLevel(b.toShort(), lvl.toShort())
+                val range = effect.bandLevelRange
+
+                for (b in 0 until effect.numberOfBands.toInt()) {
+                    val level = prefs.getInt("band$b", 0)
+                        .coerceIn(range[0].toInt(), range[1].toInt())
+
+                    effect.setBandLevel(b.toShort(), level.toShort())
                 }
             }
-        } catch (ex: Exception) {
-            eq = null
+
+            effect.enabled = eqEnabled
+        } catch (_: Exception) {
+            releaseEqualizer()
         }
     }
 
-    fun eqBands(): Int = eq?.numberOfBands?.toInt() ?: 0
+    private fun releaseEqualizer() {
+        try {
+            eq?.enabled = false
+            eq?.release()
+        } catch (_: Exception) {
+        }
+        eq = null
+    }
 
-    fun eqHz(i: Int): Int = (eq?.getCenterFreq(i.toShort()) ?: 0) / 1000
+    fun eqAvailable(): Boolean = eq != null
 
-    fun eqLevel(i: Int): Int = eq?.getBandLevel(i.toShort())?.toInt() ?: 0
+    fun isEqEnabled(): Boolean = eqEnabled
+
+    fun toggleEq() {
+        eqEnabled = !eqEnabled
+        prefs.edit().putBoolean("eqEnabled", eqEnabled).apply()
+
+        try {
+            eq?.enabled = eqEnabled
+        } catch (_: Exception) {
+        }
+
+        notifyChanged()
+    }
+
+    fun eqBands(): Int =
+        try {
+            eq?.numberOfBands?.toInt() ?: 0
+        } catch (_: Exception) {
+            0
+        }
+
+    fun eqHz(i: Int): Int =
+        try {
+            (eq?.getCenterFreq(i.toShort()) ?: 0) / 1000
+        } catch (_: Exception) {
+            0
+        }
+
+    fun eqLevel(i: Int): Int =
+        try {
+            eq?.getBandLevel(i.toShort())?.toInt() ?: 0
+        } catch (_: Exception) {
+            0
+        }
 
     fun eqRange(): IntArray {
-        val e = eq ?: return intArrayOf(0, 0)
-        val r = e.bandLevelRange
-        return intArrayOf(r[0].toInt(), r[1].toInt())
+        return try {
+            val r = eq?.bandLevelRange
+                ?: return intArrayOf(0, 0)
+
+            intArrayOf(r[0].toInt(), r[1].toInt())
+        } catch (_: Exception) {
+            intArrayOf(0, 0)
+        }
     }
 
     fun eqPresetNames(): List<String> {
-        val e = eq ?: return emptyList()
-        return (0 until e.numberOfPresets.toInt()).map { e.getPresetName(it.toShort()) }
+        return try {
+            val e = eq ?: return emptyList()
+
+            (0 until e.numberOfPresets.toInt()).map {
+                e.getPresetName(it.toShort())
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     fun eqPreset(): Int = prefs.getInt("preset", -1)
 
     fun setEqBand(i: Int, level: Int) {
-        val e = eq ?: return
-        val r = eqRange()
-        val v = level.coerceIn(r[0], r[1])
-        e.setBandLevel(i.toShort(), v.toShort())
-        prefs.edit().putInt("band$i", v).putInt("preset", -1).apply()
+        try {
+            val e = eq ?: return
+            if (i !in 0 until e.numberOfBands.toInt()) return
+
+            val range = e.bandLevelRange
+            val value = level.coerceIn(
+                range[0].toInt(),
+                range[1].toInt()
+            )
+
+            e.setBandLevel(i.toShort(), value.toShort())
+
+            prefs.edit()
+                .putInt("band$i", value)
+                .putInt("preset", -1)
+                .apply()
+        } catch (_: Exception) {
+        }
     }
 
     fun usePreset(i: Int) {
-        val e = eq ?: return
-        e.usePreset(i.toShort())
-        val ed = prefs.edit().putInt("preset", i)
-        for (b in 0 until e.numberOfBands.toInt()) {
-            ed.putInt("band$b", e.getBandLevel(b.toShort()).toInt())
+        try {
+            val e = eq ?: return
+            if (i !in 0 until e.numberOfPresets.toInt()) return
+
+            e.usePreset(i.toShort())
+
+            val edit = prefs.edit().putInt("preset", i)
+
+            for (b in 0 until e.numberOfBands.toInt()) {
+                edit.putInt(
+                    "band$b",
+                    e.getBandLevel(b.toShort()).toInt()
+                )
+            }
+
+            edit.apply()
+        } catch (_: Exception) {
         }
-        ed.apply()
     }
 
     fun resetEq() {
-        for (b in 0 until eqBands()) setEqBand(b, 0)
+        for (b in 0 until eqBands()) {
+            setEqBand(b, 0)
+        }
     }
 
-    // ---------- Playback ----------
+    // ---------------- PLAYBACK ----------------
 
     fun currentTrack(): Track? = queue.getOrNull(pos)
 
-    fun duration(): Int = try {
-        if (queue.isEmpty()) 0 else player.duration.coerceAtLeast(0)
-    } catch (e: Exception) { 0 }
+    fun duration(): Int {
+        return try {
+            if (queue.isEmpty()) 0
+            else player.duration.coerceAtLeast(0)
+        } catch (_: Exception) {
+            0
+        }
+    }
 
-    fun position(): Int = try { player.currentPosition } catch (e: Exception) { 0 }
+    fun position(): Int {
+        return try {
+            player.currentPosition.coerceAtLeast(0)
+        } catch (_: Exception) {
+            0
+        }
+    }
 
     fun playContext(list: List<Track>, start: Int) {
-        if (list.isEmpty()) return
+        if (list.isEmpty() || start !in list.indices) return
+
         context = list
         errors = 0
+
         if (shuffle) {
-            queue = listOf(list[start]) + list.filterIndexed { i, _ -> i != start }.shuffled()
+            queue = listOf(list[start]) +
+                list.filterIndexed { i, _ -> i != start }.shuffled()
             pos = 0
         } else {
             queue = list
             pos = start
         }
+
         load()
     }
 
     private fun load() {
-        val t = currentTrack()
-        if (t != null) {
-            try {
-                player.reset()
-                player.setDataSource(app, t.uri)
-                player.prepareAsync()
-            } catch (e: Exception) {
-                skipOnError()
-            }
+        val track = currentTrack() ?: return
+
+        try {
+            player.reset()
+            player.setDataSource(app, track.uri)
+            player.prepareAsync()
+        } catch (_: Exception) {
+            skipOnError()
         }
+
         PlayerService.start(app)
         notifyChanged()
     }
 
     private fun skipOnError() {
         errors++
+
         if (errors > queue.size) {
             notifyChanged()
             return
         }
+
         main.post {
-            Toast.makeText(app, "Can't play a file, skipping", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                app,
+                "Can't play this file. Skipping...",
+                Toast.LENGTH_SHORT
+            ).show()
             next()
         }
     }
@@ -175,69 +305,96 @@ object Engine {
     private fun onCompletion() {
         when {
             repeat == 2 -> {
-                player.seekTo(0)
-                player.start()
+                try {
+                    player.seekTo(0)
+                    player.start()
+                } catch (_: Exception) {
+                }
             }
+
             pos + 1 < queue.size -> {
                 pos++
                 load()
             }
+
             repeat == 1 -> {
                 pos = 0
                 load()
             }
-            else -> {}
         }
+
         notifyChanged()
     }
 
     fun next() {
         if (queue.isEmpty()) return
+
         pos = if (pos + 1 < queue.size) pos + 1 else 0
+        errors = 0
         load()
     }
 
     fun prev() {
         if (queue.isEmpty()) return
+
         if (position() > 3000) {
             seekTo(0)
             notifyChanged()
             return
         }
+
         pos = if (pos > 0) pos - 1 else queue.size - 1
+        errors = 0
         load()
     }
 
     fun toggle() {
         if (queue.isEmpty()) return
+
         try {
-            if (player.isPlaying) player.pause() else player.start()
-        } catch (e: Exception) {}
+            if (player.isPlaying) {
+                player.pause()
+            } else {
+                player.start()
+            }
+        } catch (_: Exception) {
+        }
+
         notifyChanged()
     }
 
     fun pause() {
-        try { if (player.isPlaying) player.pause() } catch (e: Exception) {}
+        try {
+            if (player.isPlaying) player.pause()
+        } catch (_: Exception) {
+        }
         notifyChanged()
     }
 
     fun seekTo(ms: Int) {
-        try { player.seekTo(ms) } catch (e: Exception) {}
+        try {
+            player.seekTo(ms.coerceIn(0, duration()))
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShuffle() {
         shuffle = !shuffle
         prefs.edit().putBoolean("shuffle", shuffle).apply()
-        val cur = currentTrack()
-        if (cur != null && context.isNotEmpty()) {
+
+        val current = currentTrack()
+
+        if (current != null && context.isNotEmpty()) {
             if (shuffle) {
-                queue = listOf(cur) + context.filter { it != cur }.shuffled()
+                queue = listOf(current) +
+                    context.filter { it != current }.shuffled()
                 pos = 0
             } else {
                 queue = context
-                pos = context.indexOf(cur).coerceAtLeast(0)
+                pos = context.indexOf(current).coerceAtLeast(0)
             }
         }
+
         notifyChanged()
     }
 
@@ -247,31 +404,39 @@ object Engine {
         notifyChanged()
     }
 
-    // ---------- Favorites ----------
+    // ---------------- FAVORITES ----------------
 
     private fun favKeys(): MutableSet<String> =
-        HashSet(prefs.getStringSet("favs", emptySet()) ?: emptySet())
+        HashSet(
+            prefs.getStringSet("favs", emptySet()) ?: emptySet()
+        )
 
-    fun isFav(t: Track?): Boolean = t != null && favKeys().contains(t.uri.toString())
+    fun isFav(t: Track?): Boolean =
+        t != null && favKeys().contains(t.uri.toString())
 
     fun toggleFav(t: Track) {
-        val s = favKeys()
-        val k = t.uri.toString()
-        if (!s.remove(k)) s.add(k)
-        prefs.edit().putStringSet("favs", s).apply()
+        val set = favKeys()
+        val key = t.uri.toString()
+
+        if (!set.remove(key)) set.add(key)
+
+        prefs.edit().putStringSet("favs", set).apply()
         notifyChanged()
     }
 
     fun favTracks(): List<Track> {
-        val s = favKeys()
-        return tracks.filter { s.contains(it.uri.toString()) }
+        val saved = favKeys()
+        return tracks.filter {
+            saved.contains(it.uri.toString())
+        }
     }
 
-    // ---------- Scanning ----------
+    // ---------------- SCANNING ----------------
 
     fun scan(onDone: (Int) -> Unit) {
         Thread {
             val list = ArrayList<Track>()
+
             try {
                 app.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -285,25 +450,50 @@ object Engine {
                         MediaStore.Audio.Media.DURATION + ">30000",
                     null,
                     MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
-                )?.use { c ->
-                    val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                    val iTitle = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                    val iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                    val iData = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
-                    while (c.moveToNext()) {
+                )?.use { cursor ->
+
+                    val idIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media._ID
+                    )
+                    val titleIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media.TITLE
+                    )
+                    val artistIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media.ARTIST
+                    )
+                    val dataIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media.DATA
+                    )
+
+                    while (cursor.moveToNext()) {
                         val uri = ContentUris.withAppendedId(
-                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(iId)
+                            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                            cursor.getLong(idIndex)
                         )
-                        val artist = c.getString(iArtist)
-                            ?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Unknown artist"
-                        val path = c.getString(iData) ?: ""
+
+                        val artist = cursor.getString(artistIndex)
+                            ?.takeIf {
+                                it.isNotBlank() && it != "<unknown>"
+                            } ?: "Unknown artist"
+
+                        val path = cursor.getString(dataIndex) ?: ""
                         val folder = path.substringBeforeLast('/', "")
                             .substringAfterLast('/')
                             .ifEmpty { "Music" }
-                        list.add(Track(uri, c.getString(iTitle) ?: "Track", artist, folder))
+
+                        list.add(
+                            Track(
+                                uri,
+                                cursor.getString(titleIndex) ?: "Track",
+                                artist,
+                                folder
+                            )
+                        )
                     }
                 }
-            } catch (e: Exception) {}
+            } catch (_: Exception) {
+            }
+
             main.post {
                 tracks = list
                 onDone(list.size)
@@ -312,13 +502,22 @@ object Engine {
         }.start()
     }
 
-    // ---------- Listeners ----------
+    // ---------------- LISTENERS ----------------
 
-    fun addListener(l: () -> Unit) { listeners.add(l) }
+    fun addListener(l: () -> Unit) {
+        if (!listeners.contains(l)) listeners.add(l)
+    }
 
-    fun removeListener(l: () -> Unit) { listeners.remove(l) }
+    fun removeListener(l: () -> Unit) {
+        listeners.remove(l)
+    }
 
     private fun notifyChanged() {
-        listeners.toList().forEach { it() }
+        listeners.toList().forEach {
+            try {
+                it()
+            } catch (_: Exception) {
+            }
+        }
     }
 }
