@@ -1,3 +1,4 @@
+
 package com.raju.bassplayer
 
 import android.Manifest
@@ -5,7 +6,11 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
+import android.animation.ObjectAnimator
+import android.view.animation.LinearInterpolator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -53,6 +58,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var bFav: TextView
 
     private var dragging = false
+    private var detailDragging = false
+    private var detailSeek: SeekBar? = null
+    private var detailTitle: TextView? = null
+    private var detailArtist: TextView? = null
+    private var detailPlay: TextView? = null
+    private var detailShuffle: TextView? = null
+    private var detailRepeat: TextView? = null
+    private var detailFav: TextView? = null
+    private var discAnimator: ObjectAnimator? = null
+
     private val rows = ArrayList<RowRef>()
     private val listener: () -> Unit = { refresh() }
 
@@ -69,6 +84,13 @@ class MainActivity : ComponentActivity() {
                 seek.progress = p.coerceIn(0, d.coerceAtLeast(1))
                 tPos.text = fmt(p)
                 tDur.text = fmt(d)
+
+                detailSeek?.let { bar ->
+                    if (!detailDragging) {
+                        bar.max = d.coerceAtLeast(1)
+                        bar.progress = p.coerceIn(0, d.coerceAtLeast(1))
+                    }
+                }
             }
             ui.postDelayed(this, 500)
         }
@@ -89,19 +111,23 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         Engine.removeListener(listener)
         ui.removeCallbacksAndMessages(null)
+        discAnimator?.cancel()
         super.onDestroy()
     }
 
     override fun onBackPressed() {
-        if (tab == TAB_FOLDERS && openFolder != null) {
+        if (detailSeek != null) {
+            detailSeek = null
+            discAnimator?.cancel()
+            discAnimator = null
+            showTab(tab)
+        } else if (tab == TAB_FOLDERS && openFolder != null) {
             openFolder = null
             showTab(TAB_FOLDERS)
         } else {
             super.onBackPressed()
         }
     }
-
-    // ---------- Permissions and scanning ----------
 
     private fun audioPerm(): String =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
@@ -123,8 +149,6 @@ class MainActivity : ComponentActivity() {
             if (n == 0) Toast.makeText(this, "No songs found", Toast.LENGTH_SHORT).show()
         }
     }
-
-    // ---------- Helpers ----------
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -187,8 +211,6 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { onTap() }
         }
 
-    // ---------- Layout ----------
-
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -207,12 +229,15 @@ class MainActivity : ComponentActivity() {
             }
             tabBar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
+
         root.addView(tabBar, lp(MATCH, WRAP, 12, 0))
 
         content = FrameLayout(this)
         root.addView(
             content,
-            LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(10) }
+            LinearLayout.LayoutParams(MATCH, 0, 1f).apply {
+                topMargin = dp(10)
+            }
         )
 
         root.addView(buildPlayer(), lp(MATCH, WRAP, 10, 0))
@@ -230,6 +255,7 @@ class MainActivity : ComponentActivity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
+
         nowArtist = label("Bass Player", 12f, skin.sub).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -240,6 +266,7 @@ class MainActivity : ComponentActivity() {
             thumbTintList = ColorStateList.valueOf(skin.accent)
             progressBackgroundTintList = ColorStateList.valueOf(skin.sub)
         }
+
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 if (fromUser) tPos.text = fmt(p)
@@ -252,7 +279,10 @@ class MainActivity : ComponentActivity() {
         })
 
         tPos = label("0:00", 11f, skin.sub)
-        tDur = label("0:00", 11f, skin.sub).apply { gravity = Gravity.END }
+        tDur = label("0:00", 11f, skin.sub).apply {
+            gravity = Gravity.END
+        }
+
         val times = LinearLayout(this).apply {
             addView(tPos, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(tDur)
@@ -263,9 +293,14 @@ class MainActivity : ComponentActivity() {
         bPlay = ctl("▶", 26f) { Engine.toggle() }
         bNext = ctl("⏭", 20f) { Engine.next() }
         bRepeat = ctl("🔁", 18f) { Engine.cycleRepeat() }
-        bFav = ctl("♡", 22f) { Engine.currentTrack()?.let { Engine.toggleFav(it) } }
+        bFav = ctl("♡", 22f) {
+            Engine.currentTrack()?.let { Engine.toggleFav(it) }
+        }
 
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
         listOf(bShuffle, bPrev, bPlay, bNext, bRepeat, bFav).forEach {
             controls.addView(it, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
@@ -275,22 +310,38 @@ class MainActivity : ComponentActivity() {
         card.addView(seek, lp(MATCH, WRAP, 6, 0))
         card.addView(times)
         card.addView(controls, lp(MATCH, WRAP, 4, 0))
+
+        card.setOnClickListener { openNowPlaying() }
+        nowTitle.setOnClickListener { openNowPlaying() }
+        nowArtist.setOnClickListener { openNowPlaying() }
+
         return card
     }
 
-    // ---------- Tabs ----------
-
     private fun showTab(i: Int) {
+        detailSeek = null
+        discAnimator?.cancel()
+        discAnimator = null
+        detailTitle = null
+        detailArtist = null
+        detailPlay = null
+        detailShuffle = null
+        detailRepeat = null
+        detailFav = null
+
         if (i != tab) openFolder = null
         tab = i
+
         for (k in 0 until tabBar.childCount) {
             val t = tabBar.getChildAt(k) as TextView
             val on = k == i
             t.setTextColor(if (on) skin.bg else skin.sub)
             t.background = if (on) rounded(skin.accent, 14) else null
         }
+
         content.removeAllViews()
         rows.clear()
+
         val v = when (i) {
             TAB_SONGS -> songsView()
             TAB_FOLDERS -> foldersView()
@@ -298,56 +349,332 @@ class MainActivity : ComponentActivity() {
             TAB_EQ -> equalizerView()
             else -> themeView()
         }
+
         content.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
         refresh()
     }
 
+    private fun openNowPlaying() {
+        val track = Engine.currentTrack()
+        if (track == null) {
+            Toast.makeText(this, "Choose a song first", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        discAnimator?.cancel()
+        content.removeAllViews()
+        rows.clear()
+        content.addView(nowPlayingView(), FrameLayout.LayoutParams(MATCH, MATCH))
+        refresh()
+    }
+
+    private fun embeddedArtwork(track: Track): android.graphics.Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, track.uri)
+            val bytes = retriever.embeddedPicture
+            if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size) else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun nowPlayingView(): View {
+        val track = Engine.currentTrack()
+
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = rounded(skin.bg, 20)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+
+        val back = label("‹   BACK TO LIBRARY", 13f, skin.accent, true).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), 0, dp(8))
+            setOnClickListener {
+                detailSeek = null
+                discAnimator?.cancel()
+                discAnimator = null
+                showTab(tab)
+            }
+        }
+
+        outer.addView(back, lp(MATCH, WRAP, 0, 4))
+
+        outer.addView(label("NOW PLAYING", 11f, skin.sub, true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.18f
+        }, lp(MATCH, WRAP, 0, 10))
+
+        val disc = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(skin.card)
+                setStroke(dp(5), skin.accent)
+            }
+            clipToOutline = true
+            elevation = dp(8).toFloat()
+        }
+
+        val art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(skin.card)
+            }
+            clipToOutline = true
+
+            val bitmap = track?.let { embeddedArtwork(it) }
+            if (bitmap != null) setImageBitmap(bitmap)
+        }
+
+        disc.addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        if (art.drawable == null) {
+            disc.addView(
+                label("♫", 76f, skin.accent, true).apply {
+                    gravity = Gravity.CENTER
+                },
+                FrameLayout.LayoutParams(MATCH, MATCH)
+            )
+        }
+
+        val side = (resources.displayMetrics.widthPixels - dp(100))
+            .coerceAtMost(dp(270))
+
+        outer.addView(
+            disc,
+            LinearLayout.LayoutParams(side, side).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(22)
+            }
+        )
+
+        discAnimator = ObjectAnimator.ofFloat(
+            disc,
+            View.ROTATION,
+            0f,
+            360f
+        ).apply {
+            duration = 16000L
+            repeatCount = ObjectAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            if (Engine.isPlaying) start()
+        }
+
+        detailTitle = label(
+            track?.title ?: "Choose a song",
+            20f,
+            skin.text,
+            true
+        ).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        detailArtist = label(
+            track?.artist ?: "Bass Player",
+            14f,
+            skin.sub
+        ).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+
+        outer.addView(detailTitle, lp(MATCH, WRAP, 0, 4))
+        outer.addView(detailArtist, lp(MATCH, WRAP, 0, 12))
+
+        val progress = SeekBar(this).apply {
+            progressTintList = ColorStateList.valueOf(skin.accent)
+            thumbTintList = ColorStateList.valueOf(skin.accent)
+            max = Engine.duration().coerceAtLeast(1)
+            progress = Engine.position().coerceIn(0, max)
+        }
+
+        detailSeek = progress
+
+        progress.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    sb: SeekBar?,
+                    p: Int,
+                    fromUser: Boolean
+                ) {
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) {
+                    detailDragging = true
+                }
+
+                override fun onStopTrackingTouch(sb: SeekBar?) {
+                    Engine.seekTo(sb?.progress ?: 0)
+                    detailDragging = false
+                }
+            }
+        )
+
+        outer.addView(progress, lp(MATCH, WRAP, 0, 12))
+
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            weightSum = 5f
+        }
+
+        detailShuffle = ctl("⇄", 20f) {
+            Engine.toggleShuffle()
+        }
+
+        val prev = ctl("⏮", 27f) {
+            Engine.prev()
+        }
+
+        detailPlay = ctl("▶", 36f) {
+            Engine.toggle()
+        }
+
+        val next = ctl("⏭", 27f) {
+            Engine.next()
+        }
+
+        detailRepeat = ctl("↻", 20f) {
+            Engine.cycleRepeat()
+        }
+
+        listOf(
+            detailShuffle!!,
+            prev,
+            detailPlay!!,
+            next,
+            detailRepeat!!
+        ).forEach {
+            controls.addView(it, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+
+        outer.addView(controls, lp(MATCH, WRAP, 0, 4))
+
+        detailFav = label(
+            "♡  Add to Favorites",
+            14f,
+            skin.accent,
+            true
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+
+            setOnClickListener {
+                Engine.currentTrack()?.let { Engine.toggleFav(it) }
+                refresh()
+            }
+        }
+
+        outer.addView(detailFav, lp(MATCH, WRAP, 4, 0))
+
+        return outer
+    }
+
     private fun songsView(): View {
         val col = column()
+
         if (Engine.tracks.isEmpty()) {
-            col.addView(label("No songs found yet. Allow music access, then tap Rescan.", 13f, skin.sub))
+            col.addView(
+                label(
+                    "No songs found yet. Allow music access, then tap Rescan.",
+                    13f,
+                    skin.sub
+                )
+            )
         } else {
-            col.addView(button("▶  Play all") { Engine.playContext(Engine.tracks, 0) }, lp(MATCH, WRAP, 0, 10))
+            col.addView(
+                button("▶  Play all") {
+                    Engine.playContext(Engine.tracks, 0)
+                },
+                lp(MATCH, WRAP, 0, 10)
+            )
         }
-        col.addView(button("Rescan music") { scan() }, lp(MATCH, WRAP, 0, 10))
+
+        col.addView(
+            button("Rescan music") { scan() },
+            lp(MATCH, WRAP, 0, 10)
+        )
+
         Engine.tracks.forEachIndexed { i, t ->
-            col.addView(songRow(t, Engine.tracks, i), lp(MATCH, WRAP, 0, 8))
+            col.addView(
+                songRow(t, Engine.tracks, i),
+                lp(MATCH, WRAP, 0, 8)
+            )
         }
+
         return scroll(col)
     }
 
     private fun foldersView(): View {
         val col = column()
         val open = openFolder
+
         if (open == null) {
             val groups = Engine.tracks.groupBy { it.folder }
+
             if (groups.isEmpty()) {
-                col.addView(label("No folders yet. Allow music access, then tap Rescan in Songs.", 13f, skin.sub))
+                col.addView(
+                    label(
+                        "No folders yet. Allow music access, then tap Rescan in Songs.",
+                        13f,
+                        skin.sub
+                    )
+                )
             }
+
             groups.keys.sortedBy { it.lowercase() }.forEach { name ->
-                col.addView(folderRow(name, groups[name]?.size ?: 0), lp(MATCH, WRAP, 0, 8))
+                col.addView(
+                    folderRow(name, groups[name]?.size ?: 0),
+                    lp(MATCH, WRAP, 0, 8)
+                )
             }
         } else {
             val list = Engine.tracks.filter { it.folder == open }
-            col.addView(label("←  Back to folders", 14f, skin.accent, true).apply {
-                setPadding(0, dp(4), 0, dp(10))
-                setOnClickListener {
-                    openFolder = null
-                    showTab(TAB_FOLDERS)
+
+            col.addView(
+                label("←  Back to folders", 14f, skin.accent, true).apply {
+                    setPadding(0, dp(4), 0, dp(10))
+                    setOnClickListener {
+                        openFolder = null
+                        showTab(TAB_FOLDERS)
+                    }
                 }
-            })
-            col.addView(label("📁  $open", 16f, skin.text, true), lp(MATCH, WRAP, 0, 8))
+            )
+
+            col.addView(
+                label("📁  $open", 16f, skin.text, true),
+                lp(MATCH, WRAP, 0, 8)
+            )
+
             if (list.isNotEmpty()) {
-                col.addView(button("▶  Play all") { Engine.playContext(list, 0) }, lp(MATCH, WRAP, 0, 10))
+                col.addView(
+                    button("▶  Play all") {
+                        Engine.playContext(list, 0)
+                    },
+                    lp(MATCH, WRAP, 0, 10)
+                )
             }
+
             list.forEachIndexed { i, t ->
-                col.addView(songRow(t, list, i), lp(MATCH, WRAP, 0, 8))
+                col.addView(
+                    songRow(t, list, i),
+                    lp(MATCH, WRAP, 0, 8)
+                )
             }
         }
+
         return scroll(col)
     }
 
-    
     private fun folderRow(name: String, count: Int): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -359,15 +686,18 @@ class MainActivity : ComponentActivity() {
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+
         info.addView(label("📁  $name", 15f, skin.text, true))
         info.addView(label("$count songs", 12f, skin.sub))
 
         row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
         row.addView(label("›", 24f, skin.accent, true))
+
         row.setOnClickListener {
             openFolder = name
             showTab(TAB_FOLDERS)
         }
+
         return row
     }
 
@@ -408,6 +738,7 @@ class MainActivity : ComponentActivity() {
         ).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(6), dp(6), dp(6))
+
             setOnClickListener {
                 Engine.toggleFav(track)
                 refresh()
@@ -431,13 +762,18 @@ class MainActivity : ComponentActivity() {
         val col = column()
         val favs = Engine.favTracks()
 
-        col.addView(label("Your Favorites", 18f, skin.text, true),
-            lp(MATCH, WRAP, 0, 12))
+        col.addView(
+            label("Your Favorites", 18f, skin.text, true),
+            lp(MATCH, WRAP, 0, 12)
+        )
 
         if (favs.isEmpty()) {
             col.addView(
-                label("No favorite songs yet. Tap ♡ beside a song to add it.",
-                    13f, skin.sub)
+                label(
+                    "No favorite songs yet. Tap ♡ beside a song to add it.",
+                    13f,
+                    skin.sub
+                )
             )
         } else {
             col.addView(
@@ -454,14 +790,17 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+
         return scroll(col)
     }
 
     private fun equalizerView(): View {
         val col = column()
 
-        col.addView(label("Equalizer", 20f, skin.text, true),
-            lp(MATCH, WRAP, 0, 8))
+        col.addView(
+            label("Equalizer", 20f, skin.text, true),
+            lp(MATCH, WRAP, 0, 8)
+        )
 
         val presets = Engine.eqPresetNames()
 
@@ -476,8 +815,10 @@ class MainActivity : ComponentActivity() {
             return scroll(col)
         }
 
-        col.addView(label("Presets", 14f, skin.sub, true),
-            lp(MATCH, WRAP, 0, 8))
+        col.addView(
+            label("Presets", 14f, skin.sub, true),
+            lp(MATCH, WRAP, 0, 8)
+        )
 
         val presetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -539,7 +880,6 @@ class MainActivity : ComponentActivity() {
                     }
 
                     override fun onStartTrackingTouch(sb: SeekBar?) {}
-
                     override fun onStopTrackingTouch(sb: SeekBar?) {}
                 }
             )
@@ -562,8 +902,10 @@ class MainActivity : ComponentActivity() {
     private fun themeView(): View {
         val col = column()
 
-        col.addView(label("Choose Theme", 20f, skin.text, true),
-            lp(MATCH, WRAP, 0, 14))
+        col.addView(
+            label("Choose Theme", 20f, skin.text, true),
+            lp(MATCH, WRAP, 0, 14)
+        )
 
         SKINS.forEachIndexed { index, item ->
             val selected = skin.name == item.name
@@ -575,13 +917,7 @@ class MainActivity : ComponentActivity() {
                 setPadding(dp(14), dp(14), dp(14), dp(14))
             }
 
-            val name = label(
-                item.name,
-                15f,
-                item.text,
-                true
-            )
-
+            val name = label(item.name, 15f, item.text, true)
             row.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f))
 
             row.addView(
@@ -610,6 +946,7 @@ class MainActivity : ComponentActivity() {
         nowArtist.text = track?.artist ?: "Bass Player"
 
         bPlay.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+
         bShuffle.setTextColor(
             if (Engine.shuffle) skin.accent else skin.text
         )
@@ -626,10 +963,43 @@ class MainActivity : ComponentActivity() {
 
         bFav.text = if (Engine.isFav(track)) "♥" else "♡"
 
+        detailTitle?.text = track?.title ?: "Choose a song"
+        detailArtist?.text = track?.artist ?: "Bass Player"
+        detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+
+        detailShuffle?.setTextColor(
+            if (Engine.shuffle) skin.accent else skin.text
+        )
+
+        detailRepeat?.text = when (Engine.repeat) {
+            1 -> "🔁"
+            2 -> "🔂"
+            else -> "↻"
+        }
+
+        detailRepeat?.setTextColor(
+            if (Engine.repeat == 0) skin.text else skin.accent
+        )
+
+        detailFav?.text = if (Engine.isFav(track)) {
+            "♥  Added to Favorites"
+        } else {
+            "♡  Add to Favorites"
+        }
+
+        if (detailSeek != null) {
+            if (Engine.isPlaying && discAnimator?.isRunning != true) {
+                discAnimator?.start()
+            }
+
+            if (!Engine.isPlaying && discAnimator?.isRunning == true) {
+                discAnimator?.pause()
+            }
+        }
+
         rows.forEach { item ->
             item.heart.text =
                 if (Engine.isFav(item.track)) "♥" else "♡"
         }
     }
 }
-
