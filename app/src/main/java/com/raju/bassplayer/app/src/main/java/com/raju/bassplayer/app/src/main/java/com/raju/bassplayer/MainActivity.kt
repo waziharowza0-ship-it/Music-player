@@ -18,7 +18,13 @@ import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
@@ -28,6 +34,7 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Virtualizer
+import android.media.audiofx.Visualizer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -78,12 +85,174 @@ val skins = listOf(
     Skin("Sunset", "#1E1412", "#2D1D19", "#FFF3EC", "#B59A90", "#FF8A4C"),
     Skin("Purple Night", "#15111F", "#211B33", "#F1ECFF", "#9C93B8", "#B388FF"),
     Skin("AMOLED", "#000000", "#141414", "#FFFFFF", "#8A8A8A", "#00E676"),
-    Skin("Light", "#F3EFE8", "#FFFFFF", "#1D1B19", "#6F6A62", "#0E7C86", true)
+    Skin("Light", "#F3EFE8", "#FFFFFF", "#1D1B19", "#6F6A62", "#0E7C86", true),
+    Skin("Rose", "#1F1218", "#2E1B25", "#FFEFF5", "#B898A6", "#FF6FA5"),
+    Skin("Forest", "#0F1A14", "#17271E", "#EAF7EE", "#8DA897", "#5FD38A"),
+    Skin("Midnight", "#0B1020", "#141B33", "#EAF0FF", "#8A96B8", "#5B8CFF"),
+    Skin("Gold", "#0E0C08", "#1C1810", "#FFF6E0", "#A89B7A", "#FFC53D"),
+    Skin("Crimson", "#170B0B", "#261212", "#FFEDED", "#B49494", "#FF4D4D"),
+    Skin("Mint", "#ECF7F2", "#FFFFFF", "#12231B", "#5E7A6C", "#1FA97A", true),
+    Skin("Rose Light", "#FBEFF3", "#FFFFFF", "#2A1620", "#8A6676", "#D6336C", true)
 )
+
+class VizView(ctx: Context) : View(ctx) {
+    private val n = 32
+    private val lv = FloatArray(n)
+    @Volatile private var wave: ByteArray? = null
+    private var mode = 1
+    private var color = Color.WHITE
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rf = RectF()
+    private val path = Path()
+    private var shader: LinearGradient? = null
+    private var shW = 0
+    private var shH = 0
+    private val den = ctx.resources.displayMetrics.density
+
+    fun setStyle(m: Int, c: Int) {
+        mode = m
+        color = c
+        shader = null
+        invalidate()
+    }
+
+    fun setFft(f: ByteArray) {
+        if (mode == 0 || mode == 3) return
+        val bins = f.size / 2
+        val maxBin = minOf(bins - 1, 200)
+        if (maxBin < 4) return
+        for (b in 0 until n) {
+            val t0 = b.toFloat() / n
+            val t1 = (b + 1).toFloat() / n
+            val s = 1 + (t0 * t0 * maxBin).toInt()
+            var e = 1 + (t1 * t1 * maxBin).toInt()
+            if (e <= s) e = s + 1
+            if (e > bins) e = bins
+            var sum = 0f
+            var cnt = 0
+            for (k in s until e) {
+                val re = f[2 * k].toFloat()
+                val im = f[2 * k + 1].toFloat()
+                sum += Math.sqrt((re * re + im * im).toDouble()).toFloat()
+                cnt++
+            }
+            if (cnt == 0) continue
+            val m = sum / cnt
+            var v = (Math.log10(1.0 + m) / 2.2).toFloat().coerceIn(0f, 1f)
+            v = (v * (1f + 0.5f * t0)).coerceAtMost(1f)
+            if (v > lv[b]) lv[b] = v
+        }
+        postInvalidate()
+    }
+
+    fun setWave(w: ByteArray) {
+        if (mode != 3) return
+        wave = w.copyOf()
+        postInvalidate()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        if (mode == 0) {
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.color = (color and 0x00FFFFFF) or 0x44000000
+            c.drawRect(0f, h / 2f - den, w, h / 2f + den, paint)
+            hint.color = (color and 0x00FFFFFF) or 0x66000000
+            hint.textSize = 11f * den
+            hint.textAlign = Paint.Align.CENTER
+            c.drawText("Visualizer off - tap to change", w / 2f, h / 2f - 8f * den, hint)
+            return
+        }
+        if (mode == 3) {
+            drawWave(c, w, h)
+            return
+        }
+        val slot = w / n
+        val bw = slot * 0.68f
+        val minH = 3f * den
+        var alive = false
+        paint.style = Paint.Style.FILL
+        if (mode == 1) {
+            if (shader == null || shW != width || shH != height) {
+                shader = LinearGradient(
+                    0f, h, 0f, 0f,
+                    (color and 0x00FFFFFF) or 0x55000000, color, Shader.TileMode.CLAMP
+                )
+                shW = width
+                shH = height
+            }
+            paint.shader = shader
+        } else {
+            paint.shader = null
+            paint.color = color
+        }
+        val rows = 8
+        val cell = h / rows
+        val dotR = minOf(slot, cell) * 0.32f
+        for (b in 0 until n) {
+            val v = lv[b]
+            if (v > 0.02f) alive = true
+            val x = b * slot + (slot - bw) / 2f
+            when (mode) {
+                1 -> {
+                    val top = h - maxOf(v * h, minH)
+                    rf.set(x, top, x + bw, h)
+                    c.drawRoundRect(rf, bw / 2f, bw / 2f, paint)
+                }
+                2 -> {
+                    val half = maxOf(v * h / 2f, minH / 2f)
+                    rf.set(x, h / 2f - half, x + bw, h / 2f + half)
+                    c.drawRoundRect(rf, bw / 2f, bw / 2f, paint)
+                }
+                else -> {
+                    val cnt = maxOf(1, (v * rows + 0.5f).toInt())
+                    for (j in 0 until cnt) {
+                        c.drawCircle(b * slot + slot / 2f, h - cell * (j + 0.5f), dotR, paint)
+                    }
+                }
+            }
+        }
+        if (alive) {
+            for (b in 0 until n) lv[b] *= 0.9f
+            postInvalidateOnAnimation()
+        }
+    }
+
+    private fun drawWave(c: Canvas, w: Float, h: Float) {
+        paint.shader = null
+        paint.color = color
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.5f * den
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        path.reset()
+        val wv = wave
+        val pts = 64
+        if (wv == null || wv.size < 2) {
+            path.moveTo(0f, h / 2f)
+            path.lineTo(w, h / 2f)
+        } else {
+            for (i in 0 until pts) {
+                val idx = i * (wv.size - 1) / (pts - 1)
+                val v = ((wv[idx].toInt() and 0xFF) - 128) / 128f
+                val y = h / 2f - v * h / 2f * 0.9f
+                val x = i * w / (pts - 1)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+        }
+        c.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+    }
+}
 
 object Engine {
     var mp = MediaPlayer()
     var other = MediaPlayer()
+    var sid = 0
     var eq: Equalizer? = null
     var bb: BassBoost? = null
     var vz: Virtualizer? = null
@@ -133,7 +302,7 @@ object Engine {
         val a = c.applicationContext
         app = a
         prefs = a.getSharedPreferences("bp", Context.MODE_PRIVATE)
-        val sid = mp.audioSessionId
+        sid = mp.audioSessionId
         try { other.setAudioSessionId(sid) } catch (e: Exception) {}
         try { eq = Equalizer(0, sid).also { it.enabled = true } } catch (e: Exception) {}
         try { bb = BassBoost(0, sid).also { it.enabled = true } } catch (e: Exception) {}
@@ -618,6 +787,7 @@ class MainActivity : Activity() {
     private lateinit var tDur: TextView
     private lateinit var playBtn: TextView
     private lateinit var disc: TextView
+    private lateinit var vizView: VizView
     private var spin: ObjectAnimator? = null
     private val tabViews = ArrayList<TextView>()
     private val songTexts = ArrayList<TextView>()
@@ -639,6 +809,10 @@ class MainActivity : Activity() {
     private var curLyric: String? = null
     private var lyricStatus = 0
     private var lyricFetchIdx = -2
+    private var viz: Visualizer? = null
+    private var vizSid = -1
+    private var askedMic = false
+    private val vizNames = listOf("Off", "Bars", "Mirror", "Wave", "Dots")
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -732,6 +906,58 @@ class MainActivity : Activity() {
         if (hasAudioPerm()) scanAndRefresh()
     }
 
+    override fun onResume() {
+        super.onResume()
+        startViz()
+    }
+
+    override fun onPause() {
+        stopViz()
+        super.onPause()
+    }
+
+    private fun startViz() {
+        if (Engine.prefs.getInt("viz", 1) == 0) {
+            stopViz()
+            return
+        }
+        val perm = "android.permission.RECORD_AUDIO"
+        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+            if (!askedMic && Engine.idx >= 0) {
+                askedMic = true
+                requestPermissions(arrayOf(perm), 3)
+            }
+            return
+        }
+        if (viz != null && vizSid == Engine.sid) return
+        stopViz()
+        try {
+            val v = Visualizer(Engine.sid)
+            v.captureSize = Visualizer.getCaptureSizeRange()[1]
+            v.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(vis: Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+                    if (waveform != null) vizView.setWave(waveform)
+                }
+                override fun onFftDataCapture(vis: Visualizer?, fft: ByteArray?, samplingRate: Int) {
+                    if (fft != null) vizView.setFft(fft)
+                }
+            }, Visualizer.getMaxCaptureRate() / 2, true, true)
+            v.enabled = true
+            viz = v
+            vizSid = Engine.sid
+        } catch (e: Exception) {
+            viz = null
+            vizSid = -1
+        }
+    }
+
+    private fun stopViz() {
+        try { viz?.enabled = false } catch (e: Exception) {}
+        try { viz?.release() } catch (e: Exception) {}
+        viz = null
+        vizSid = -1
+    }
+
     private fun showPhotoSplash() {
         val layer = FrameLayout(this)
         layer.setBackgroundColor(Color.BLACK)
@@ -817,10 +1043,21 @@ class MainActivity : Activity() {
         top.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
         card.addView(top)
 
+        vizView = VizView(this)
+        vizView.setStyle(Engine.prefs.getInt("viz", 1), skin.accent)
+        vizView.setOnClickListener {
+            val m = (Engine.prefs.getInt("viz", 1) + 1) % vizNames.size
+            Engine.prefs.edit().putInt("viz", m).apply()
+            vizView.setStyle(m, skin.accent)
+            Toast.makeText(this, "Visualizer: " + vizNames[m], Toast.LENGTH_SHORT).show()
+            if (m == 0) stopViz() else startViz()
+        }
+        card.addView(vizView, lp(MATCH, dp(56), 10, 0))
+
         seek = SeekBar(this)
         tint(seek)
         onSeek(seek) { p, u -> if (u && Engine.idx >= 0) { try { Engine.mp.seekTo(p) } catch (e: Exception) {} } }
-        card.addView(seek, lp(MATCH, WRAP, 10, 0))
+        card.addView(seek, lp(MATCH, WRAP, 6, 0))
 
         val times = LinearLayout(this)
         tCur = tv("0:00", 12, skin.sub, false)
@@ -1430,6 +1667,10 @@ class MainActivity : Activity() {
 
     private fun skinView(): View {
         val c = column()
+        c.addView(
+            tv("Tip: tap the visualizer in the player to change its style.", 12, skin.sub, false),
+            lp(MATCH, WRAP, 0, 10)
+        )
         skins.forEachIndexed { i, s ->
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER_VERTICAL
@@ -1523,6 +1764,7 @@ class MainActivity : Activity() {
             }
         }
         if (curTab == 4 && lyricShown != i) show(4)
+        if (i >= 0) startViz()
     }
 
     private fun tick() {
@@ -1577,6 +1819,18 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(rc, p, r)
+        if (rc == 3) {
+            if (r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED) {
+                startViz()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Visualizer needs the microphone permission (nothing is recorded)",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            return
+        }
         if (hasAudioPerm()) scanAndRefresh()
     }
 
@@ -1634,6 +1888,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        stopViz()
         h.removeCallbacksAndMessages(null)
         Engine.listener = null
         super.onDestroy()
