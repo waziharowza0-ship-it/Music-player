@@ -4,11 +4,12 @@ package com.raju.bassplayer
 import android.Manifest
 import android.animation.ObjectAnimator
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.LayerDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Bundle
@@ -705,11 +706,52 @@ class MainActivity : ComponentActivity() {
 
         outer.addView(times)
 
+        // Poweramp-style slim seek bar
+        val trackHeight = dp(3)
+
+        val seekBackground = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(3).toFloat()
+            setColor(0xFF555555.toInt())
+            setSize(1, trackHeight)
+        }
+
+        val seekProgress = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(3).toFloat()
+            setColor(skin.accent)
+            setSize(1, trackHeight)
+        }
+
+        val seekLayers = LayerDrawable(
+            arrayOf(
+                seekBackground,
+                ClipDrawable(
+                    seekProgress,
+                    Gravity.START,
+                    ClipDrawable.HORIZONTAL
+                )
+            )
+        ).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+        }
+
+        val seekThumb = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(skin.accent)
+            setSize(dp(12), dp(12))
+        }
+
         val seek = SeekBar(this).apply {
             max = Engine.duration().coerceAtLeast(1)
             progress = Engine.position().coerceIn(0, max)
-            progressTintList = ColorStateList.valueOf(skin.accent)
-            thumbTintList = ColorStateList.valueOf(skin.accent)
+            progressDrawable = seekLayers
+            thumb = seekThumb
+            splitTrack = false
+            minHeight = dp(24)
+            maxHeight = dp(24)
+            setPadding(dp(2), 0, dp(2), 0)
         }
 
         detailSeek = seek
@@ -737,7 +779,7 @@ class MainActivity : ComponentActivity() {
             }
         )
 
-        outer.addView(seek, lp(MATCH, WRAP, 0, 8))
+        outer.addView(seek, lp(MATCH, dp(30), 0, 8))
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
