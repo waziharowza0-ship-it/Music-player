@@ -35,6 +35,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.text.TextUtils
@@ -51,6 +52,12 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -75,7 +82,8 @@ val skins = listOf(
 )
 
 object Engine {
-    val mp = MediaPlayer()
+    var mp = MediaPlayer()
+    var other = MediaPlayer()
     var eq: Equalizer? = null
     var bb: BassBoost? = null
     var vz: Virtualizer? = null
@@ -92,12 +100,41 @@ object Engine {
     private var app: Context? = null
     lateinit var prefs: SharedPreferences
 
+    private val hand = Handler(Looper.getMainLooper())
+    private var fading = false
+    private var fadeStart = 0L
+    private var fadeDur = 1000
+    private var nextIdx = -1
+    private var nextReady = false
+    private var gaplessSet = false
+    private var prepToken = 0
+
+    private val mon = object : Runnable {
+        override fun run() {
+            try { monitor() } catch (e: Exception) {}
+            hand.postDelayed(this, 250)
+        }
+    }
+
+    private val fadeStep = object : Runnable {
+        override fun run() {
+            if (!fading) return
+            val t = ((SystemClock.uptimeMillis() - fadeStart).toFloat() / fadeDur).coerceIn(0f, 1f)
+            val vin = Math.sqrt(t.toDouble()).toFloat()
+            val vout = Math.sqrt((1f - t).toDouble()).toFloat()
+            try { mp.setVolume(vin, vin) } catch (e: Exception) {}
+            try { other.setVolume(vout, vout) } catch (e: Exception) {}
+            if (t >= 1f) finishFade() else hand.postDelayed(this, 40)
+        }
+    }
+
     fun init(c: Context) {
         if (ready) return
         val a = c.applicationContext
         app = a
         prefs = a.getSharedPreferences("bp", Context.MODE_PRIVATE)
         val sid = mp.audioSessionId
+        try { other.setAudioSessionId(sid) } catch (e: Exception) {}
         try { eq = Equalizer(0, sid).also { it.enabled = true } } catch (e: Exception) {}
         try { bb = BassBoost(0, sid).also { it.enabled = true } } catch (e: Exception) {}
         try { vz = Virtualizer(0, sid).also { it.enabled = true } } catch (e: Exception) {}
@@ -113,7 +150,8 @@ object Engine {
             vz?.setStrength(prefs.getInt("vz", 0).toShort())
             le?.setTargetGain(prefs.getInt("le", 0))
         } catch (e: Exception) {}
-        mp.setOnCompletionListener { next() }
+        mp.setOnCompletionListener { onComplete(it) }
+        other.setOnCompletionListener { onComplete(it) }
         val saved = prefs.getString("list", "") ?: ""
         for (line in saved.split("\n")) {
             if (line.isBlank()) continue
@@ -137,9 +175,23 @@ object Engine {
             if (p.size >= 2) lyrics[p[0]] = p[1]
         }
         ready = true
+        hand.postDelayed(mon, 500)
     }
 
     fun playing(): Boolean = try { mp.isPlaying } catch (e: Exception) { false }
+
+    private fun xfMs(): Int = prefs.getInt("xf", 0) * 1000
+
+    fun setCrossfade(s: Int) {
+        prefs.edit().putInt("xf", s).apply()
+        if (fading) return
+        if (s > 0 && gaplessSet) {
+            try { mp.setNextMediaPlayer(null) } catch (e: Exception) {}
+            gaplessSet = false
+        } else if (s == 0 && nextReady && !gaplessSet) {
+            try { mp.setNextMediaPlayer(other); gaplessSet = true } catch (e: Exception) {}
+        }
+    }
 
     fun setBand(i: Int, level: Int) {
         try { eq?.setBandLevel(i.toShort(), level.toShort()) } catch (e: Exception) {}
@@ -271,9 +323,127 @@ object Engine {
         play(i)
     }
 
+    private fun peekNext(): Int {
+        if (uris.isEmpty() || idx < 0) return -1
+        val q = queue
+        return if (q != null && q.isNotEmpty()) q[(q.indexOf(idx) + 1) % q.size]
+        else (idx + 1) % uris.size
+    }
+
+    private fun unlinkNext() {
+        if (gaplessSet) {
+            try { mp.setNextMediaPlayer(null) } catch (e: Exception) {}
+            gaplessSet = false
+        }
+    }
+
+    private fun prepareNext() {
+        val a = app ?: return
+        unlinkNext()
+        nextReady = false
+        val tk = ++prepToken
+        val n = peekNext()
+        nextIdx = n
+        try { other.reset() } catch (e: Exception) {}
+        if (n < 0 || n !in uris.indices) return
+        try {
+            other.setVolume(1f, 1f)
+            other.setWakeMode(a, PowerManager.PARTIAL_WAKE_LOCK)
+            other.setDataSource(a, uris[n])
+            other.setOnPreparedListener {
+                if (tk == prepToken && !fading) {
+                    nextReady = true
+                    if (xfMs() == 0) {
+                        try { mp.setNextMediaPlayer(other); gaplessSet = true } catch (e: Exception) {}
+                    }
+                }
+            }
+            other.prepareAsync()
+        } catch (e: Exception) {}
+    }
+
+    private fun monitor() {
+        val xf = xfMs()
+        if (xf <= 0 || fading || idx < 0 || !nextReady || !playing()) return
+        val d = mp.duration
+        val p = mp.currentPosition
+        if (d <= 0) return
+        val len = minOf(xf, d / 3)
+        val remain = d - p
+        if (remain <= len) startFade(maxOf(remain, 600))
+    }
+
+    private fun startFade(dur: Int) {
+        unlinkNext()
+        val newP = other
+        val old = mp
+        try {
+            newP.setVolume(0f, 0f)
+            newP.start()
+        } catch (e: Exception) {
+            return
+        }
+        fading = true
+        mp = newP
+        other = old
+        idx = nextIdx
+        nextReady = false
+        fadeStart = SystemClock.uptimeMillis()
+        fadeDur = dur
+        changed()
+        hand.post(fadeStep)
+    }
+
+    private fun finishFade() {
+        hand.removeCallbacks(fadeStep)
+        fading = false
+        try { other.reset() } catch (e: Exception) {}
+        try { mp.setVolume(1f, 1f) } catch (e: Exception) {}
+        try { other.setVolume(1f, 1f) } catch (e: Exception) {}
+        prepareNext()
+    }
+
+    private fun cancelFade() {
+        hand.removeCallbacks(fadeStep)
+        if (fading) {
+            fading = false
+            try { other.reset() } catch (e: Exception) {}
+        }
+        try { mp.setVolume(1f, 1f) } catch (e: Exception) {}
+        try { other.setVolume(1f, 1f) } catch (e: Exception) {}
+    }
+
+    private fun onComplete(p: MediaPlayer) {
+        if (p !== mp || fading) return
+        if (gaplessSet && nextReady) {
+            val old = mp
+            mp = other
+            other = old
+            idx = nextIdx
+            gaplessSet = false
+            nextReady = false
+            try { old.reset() } catch (e: Exception) {}
+            changed()
+            prepareNext()
+        } else {
+            next()
+        }
+    }
+
+    fun pauseAll() {
+        try { mp.pause() } catch (e: Exception) {}
+        if (fading) {
+            try { other.pause() } catch (e: Exception) {}
+        }
+    }
+
     fun play(i: Int) {
         val a = app ?: return
         if (i !in uris.indices) return
+        cancelFade()
+        prepToken++
+        nextReady = false
+        unlinkNext()
         idx = i
         try {
             mp.reset()
@@ -285,11 +455,20 @@ object Engine {
             Toast.makeText(a, "Couldn't play this song", Toast.LENGTH_SHORT).show()
         }
         changed()
+        prepareNext()
     }
 
     fun toggle() {
         if (idx < 0) return
-        try { if (playing()) mp.pause() else mp.start() } catch (e: Exception) {}
+        try {
+            if (playing()) {
+                mp.pause()
+                if (fading) other.pause()
+            } else {
+                mp.start()
+                if (fading) other.start()
+            }
+        } catch (e: Exception) {}
         changed()
     }
 
@@ -323,12 +502,21 @@ object Engine {
 
     fun remove(i: Int) {
         if (i !in uris.indices) return
+        cancelFade()
+        unlinkNext()
         if (i == idx) { try { mp.reset() } catch (e: Exception) {}; idx = -1 } else if (i < idx) idx--
         uris.removeAt(i)
         names.removeAt(i)
         folders.removeAt(i)
         queue = null
         saveList()
+        if (idx >= 0) {
+            prepareNext()
+        } else {
+            prepToken++
+            nextReady = false
+            try { other.reset() } catch (e: Exception) {}
+        }
         changed()
     }
 
@@ -364,7 +552,7 @@ class PlayerService : Service() {
             "TOGGLE" -> Engine.toggle()
             "NEXT" -> Engine.next()
             "CLOSE" -> {
-                try { Engine.mp.pause() } catch (e: Exception) {}
+                Engine.pauseAll()
                 Engine.listener?.invoke()
                 stopForeground(true)
                 stopSelf()
@@ -448,6 +636,9 @@ class MainActivity : Activity() {
     private var lyricScroll: ScrollView? = null
     private var lyricCur = -2
     private var lyricShown = -2
+    private var curLyric: String? = null
+    private var lyricStatus = 0
+    private var lyricFetchIdx = -2
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -938,6 +1129,126 @@ class MainActivity : Activity() {
         return out
     }
 
+    private fun httpGet(url: String): String? {
+        var c: HttpURLConnection? = null
+        return try {
+            c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 8000
+            c.setRequestProperty("User-Agent", "BassPlayer/1.0 (Android)")
+            if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { c?.disconnect() } catch (e: Exception) {}
+        }
+    }
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private fun cleanTitle(s: String): String =
+        s.replace(Regex("\\(.*?\\)|\\[.*?]"), " ")
+            .replace(Regex("_+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun jStr(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k, "")
+
+    private fun pickLyric(o: JSONObject): String? {
+        val s = jStr(o, "syncedLyrics")
+        if (s.isNotBlank()) return s
+        val p = jStr(o, "plainLyrics")
+        return if (p.isNotBlank()) p else null
+    }
+
+    private fun onlineLyrics(title: String, artist: String, durSec: Int): String? {
+        val base = "https://lrclib.net/api/"
+        if (artist.isNotBlank()) {
+            var u = base + "get?track_name=" + enc(title) + "&artist_name=" + enc(artist)
+            if (durSec > 0) u += "&duration=$durSec"
+            val r = httpGet(u)
+            if (r != null) {
+                try {
+                    val x = pickLyric(JSONObject(r))
+                    if (x != null) return x
+                } catch (e: Exception) {}
+            }
+        }
+        val q = if (artist.isNotBlank()) "$title $artist" else title
+        val r2 = httpGet(base + "search?q=" + enc(q)) ?: return null
+        try {
+            val arr = JSONArray(r2)
+            var plain: String? = null
+            for (k in 0 until arr.length()) {
+                val o = arr.getJSONObject(k)
+                val s = jStr(o, "syncedLyrics")
+                if (s.isNotBlank()) return s
+                if (plain == null) plain = pickLyric(o)
+            }
+            return plain
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    private fun readUri(s: String): String? = try {
+        contentResolver.openInputStream(Uri.parse(s))?.bufferedReader()?.use { it.readText() }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun fetchLyrics(gi: Int) {
+        lyricFetchIdx = gi
+        lyricStatus = 0
+        curLyric = null
+        if (gi !in Engine.uris.indices) {
+            lyricStatus = 2
+            return
+        }
+        val u = Engine.uris[gi]
+        val fallbackName = Engine.names[gi]
+        val manual = Engine.lyricFor(gi)
+        Thread {
+            var text: String? = null
+            try {
+                if (manual != null) text = readUri(manual)
+                if (text.isNullOrBlank()) {
+                    val f = File(filesDir, "lyr_" + u.toString().hashCode() + ".txt")
+                    if (f.exists()) {
+                        text = f.readText()
+                    } else {
+                        var t = fallbackName
+                        var a = ""
+                        var d = 0
+                        try {
+                            val r = MediaMetadataRetriever()
+                            r.setDataSource(this, u)
+                            val mt = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                            val ma = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                            val md = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                            r.release()
+                            if (!mt.isNullOrBlank()) t = mt
+                            if (!ma.isNullOrBlank() && ma != "<unknown>") a = ma
+                            d = (md?.toLongOrNull() ?: 0L).toInt() / 1000
+                        } catch (e: Exception) {}
+                        text = onlineLyrics(cleanTitle(t), cleanTitle(a), d)
+                        if (!text.isNullOrBlank()) {
+                            try { f.writeText(text) } catch (e: Exception) {}
+                        }
+                    }
+                }
+            } catch (e: Exception) {}
+            val result = text
+            runOnUiThread {
+                if (lyricFetchIdx == gi) {
+                    curLyric = if (result.isNullOrBlank()) null else result
+                    lyricStatus = if (curLyric == null) 2 else 1
+                    if (curTab == 4) show(4)
+                }
+            }
+        }.start()
+    }
+
     private fun lyricsView(): View {
         val c = column()
         lyricViews.clear()
@@ -945,36 +1256,42 @@ class MainActivity : Activity() {
         lyricCur = -2
         val gi = Engine.idx
         lyricShown = gi
-        c.addView(bigButton("＋  Load lyrics file (.lrc / .txt)") { pickLyrics() }, lp(MATCH, WRAP, 0, 12))
         if (gi < 0) {
-            c.addView(tv("Play a song first, then load its lyrics file here.", 13, skin.sub, false))
+            c.addView(tv("Play a song to see its lyrics.", 13, skin.sub, false))
+        } else if (lyricStatus == 0) {
+            val t = tv("Searching lyrics...", 14, skin.sub, false)
+            t.gravity = Gravity.CENTER
+            t.setPadding(0, dp(40), 0, dp(20))
+            c.addView(t, lp(MATCH, WRAP))
         } else {
-            val lu = Engine.lyricFor(gi)
-            if (lu == null) {
-                c.addView(tv("No lyrics for this song yet. Tap the button above and choose a .lrc or .txt file.", 13, skin.sub, false))
+            val text = curLyric
+            if (text.isNullOrBlank()) {
+                val t = tv("No lyrics", 18, skin.sub, true)
+                t.gravity = Gravity.CENTER
+                t.setPadding(0, dp(40), 0, dp(20))
+                c.addView(t, lp(MATCH, WRAP))
             } else {
-                var text = ""
-                try {
-                    contentResolver.openInputStream(Uri.parse(lu))?.bufferedReader()?.use { text = it.readText() }
-                } catch (e: Exception) {}
-                if (text.isBlank()) {
-                    c.addView(tv("Couldn't read the lyrics file. Please load it again.", 13, skin.sub, false))
-                } else {
-                    val lines = parseLrc(text)
-                    if (lines.isNotEmpty()) {
-                        for (l in lines) {
-                            val t = tv(l.second.ifEmpty { "♪" }, 18, skin.sub, false)
-                            t.gravity = Gravity.CENTER
-                            t.setPadding(0, dp(8), 0, dp(8))
-                            lyricViews.add(t)
-                            lyricTimes.add(l.first)
-                            c.addView(t, lp(MATCH, WRAP))
-                        }
-                    } else {
-                        c.addView(tv(text.trim(), 15, skin.text, false))
+                val lines = parseLrc(text)
+                if (lines.isNotEmpty()) {
+                    for (l in lines) {
+                        val t = tv(l.second.ifEmpty { "♪" }, 18, skin.sub, false)
+                        t.gravity = Gravity.CENTER
+                        t.setPadding(0, dp(8), 0, dp(8))
+                        lyricViews.add(t)
+                        lyricTimes.add(l.first)
+                        c.addView(t, lp(MATCH, WRAP))
                     }
+                } else {
+                    c.addView(tv(text.trim(), 15, skin.text, false))
                 }
             }
+        }
+        if (gi >= 0 && lyricStatus != 0) {
+            val m = tv("Load a lyrics file manually", 13, skin.accent, false)
+            m.gravity = Gravity.CENTER
+            m.setPadding(0, dp(14), 0, dp(14))
+            pressable(m) { pickLyrics() }
+            c.addView(m, lp(MATCH, WRAP, 16, 0))
         }
         val s = scroll(c)
         lyricScroll = s
@@ -992,6 +1309,8 @@ class MainActivity : Activity() {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         startActivityForResult(i, 2)
     }
+
+    private fun xfLabel(s: Int): String = if (s == 0) "Off" else "$s s"
 
     private fun eqView(): View {
         val c = column()
@@ -1039,6 +1358,28 @@ class MainActivity : Activity() {
             bands.addView(tv("Equalizer is not supported on this phone", 13, skin.sub, false))
         }
         c.addView(bands, lp(MATCH, WRAP, 0, 10))
+
+        val pb = cardBox()
+        pb.addView(tv("Playback", 16, skin.text, true))
+        val xhead = LinearLayout(this)
+        val xv = tv(xfLabel(Engine.prefs.getInt("xf", 0)), 12, skin.sub, false)
+        xhead.addView(tv("Crossfade", 14, skin.text, false), LinearLayout.LayoutParams(0, WRAP, 1f))
+        xhead.addView(xv)
+        val xs = SeekBar(this)
+        tint(xs)
+        xs.max = 12
+        xs.progress = Engine.prefs.getInt("xf", 0)
+        onSeek(xs) { p, u ->
+            xv.text = xfLabel(p)
+            if (u) Engine.setCrossfade(p)
+        }
+        pb.addView(xhead, lp(MATCH, WRAP, 10, 0))
+        pb.addView(xs)
+        pb.addView(
+            tv("Gapless playback is always on. Crossfade blends the end of a song into the next one.", 12, skin.sub, false),
+            lp(MATCH, WRAP, 6, 0)
+        )
+        c.addView(pb, lp(MATCH, WRAP, 0, 10))
 
         val fx = cardBox()
         fx.addView(tv("Effects", 16, skin.text, true))
@@ -1172,6 +1513,15 @@ class MainActivity : Activity() {
             t.setTextColor(if (on) skin.accent else skin.text)
             t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
         }
+        if (i != lyricFetchIdx) {
+            if (i >= 0) {
+                fetchLyrics(i)
+            } else {
+                lyricFetchIdx = i
+                curLyric = null
+                lyricStatus = 2
+            }
+        }
         if (curTab == 4 && lyricShown != i) show(4)
     }
 
@@ -1246,6 +1596,7 @@ class MainActivity : Activity() {
             val u = d.data ?: return
             try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) {}
             Engine.setLyric(Engine.idx, u.toString())
+            fetchLyrics(Engine.idx)
             show(4)
             return
         }
