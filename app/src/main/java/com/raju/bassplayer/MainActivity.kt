@@ -2,6 +2,7 @@ package com.raju.bassplayer
 
 import android.Manifest
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -51,8 +52,14 @@ class MainActivity : ComponentActivity() {
     private var discAnimator: ObjectAnimator? = null
 
     private var miniDisc: ImageView? = null
-    private var miniDiscAnimator: ObjectAnimator? = null
+    private var miniDiscContainer: FrameLayout? = null
+    private var miniStyleBadge: TextView? = null
+    private var miniDiscAnimator: ValueAnimator? = null
     private var miniDisplayedUri: String? = null
+    private var miniAnimationStyle = 0
+
+    private val miniStyles = listOf("Vinyl Disc", "CD Disc", "Cassette", "Reel Tape", "Neon Disc")
+    private val miniStyleSymbols = listOf("◉", "💿", "▣", "🎞", "✧")
 
     private var detailSeek: SeekBar? = null
     private var timeCurrent: TextView? = null
@@ -134,6 +141,7 @@ class MainActivity : ComponentActivity() {
         skin = SKINS[
             prefs.getInt("skin", 0).coerceIn(0, SKINS.size - 1)
         ]
+        miniAnimationStyle = prefs.getInt("mini_animation_style", 0).coerceIn(0, 4)
 
         buildUi()
         Engine.addListener(listener)
@@ -148,6 +156,8 @@ class MainActivity : ComponentActivity() {
         stopDisc()
         miniDiscAnimator?.cancel()
         miniDiscAnimator = null
+        miniDiscContainer = null
+        miniStyleBadge = null
         super.onDestroy()
     }
 
@@ -242,7 +252,7 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 
-    // HOME MINI PLAYER WITH LARGE ROTATING DISC
+    // HOME MINI PLAYER
 
     private fun buildPlayer(): View {
         val card = LinearLayout(this).apply {
@@ -250,6 +260,12 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(skin.card, 18)
             setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+
+        miniDiscContainer = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(76), dp(76)).apply {
+                rightMargin = dp(10)
+            }
         }
 
         miniDisc = ImageView(this).apply {
@@ -264,12 +280,29 @@ class MainActivity : ComponentActivity() {
             setImageResource(android.R.drawable.ic_media_play)
         }
 
-        card.addView(
+        miniDiscContainer?.addView(
             miniDisc,
-            LinearLayout.LayoutParams(dp(116), dp(116)).apply {
-                rightMargin = dp(10)
-            }
+            FrameLayout.LayoutParams(MATCH, MATCH)
         )
+
+        miniStyleBadge = label(
+            miniStyleSymbols[miniAnimationStyle],
+            24f,
+            skin.accent,
+            true
+        ).apply {
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(3).toFloat(), 0f, 0f, 0xFF000000.toInt())
+            isClickable = false
+        }
+
+        miniDiscContainer?.addView(
+            miniStyleBadge,
+            FrameLayout.LayoutParams(MATCH, MATCH)
+        )
+
+        card.addView(miniDiscContainer)
+        applyMiniDiscStyle()
 
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -340,21 +373,7 @@ class MainActivity : ComponentActivity() {
         info.addView(controls)
 
         miniDiscAnimator?.cancel()
-
-        miniDiscAnimator = miniDisc?.let {
-            ObjectAnimator.ofFloat(
-                it,
-                View.ROTATION,
-                0f,
-                360f
-            ).apply {
-                duration = 12000L
-                repeatCount = ObjectAnimator.INFINITE
-                interpolator = LinearInterpolator()
-            }
-        }
-
-        miniDisplayedUri = null
+        miniDiscAnimator = null
         return card
     }
 
@@ -440,7 +459,7 @@ class MainActivity : ComponentActivity() {
                     lp(MATCH, WRAP, 0, 8)
                 )
             }
-        } else {
+                    } else {
             col.addView(
                 button("← Back to folders") {
                     folder = null
@@ -845,6 +864,33 @@ class MainActivity : ComponentActivity() {
     private fun themeView(): View {
         val col = column()
 
+        col.addView(
+            label("Mini Player Animation", 20f, skin.text, true),
+            lp(MATCH, WRAP, 0, 8)
+        )
+
+        col.addView(
+            button("🎞  Change Animation: ${miniStyles[miniAnimationStyle]}") {
+                AlertDialog.Builder(this)
+                    .setTitle("Choose Mini Player Animation")
+                    .setSingleChoiceItems(
+                        miniStyles.toTypedArray(),
+                        miniAnimationStyle
+                    ) { dialog, which ->
+                        miniAnimationStyle = which.coerceIn(0, 4)
+                        prefs.edit()
+                            .putInt("mini_animation_style", miniAnimationStyle)
+                            .apply()
+                        applyMiniDiscStyle()
+                        dialog.dismiss()
+                        showTab(4)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            },
+            lp(MATCH, WRAP, 0, 14)
+        )
+
         SKINS.forEachIndexed { index, item ->
             col.addView(
                 button(
@@ -883,8 +929,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    private fun openNowPlaying() {
+        private fun openNowPlaying() {
         if (Engine.currentTrack() == null) {
             Toast.makeText(
                 this,
@@ -1181,17 +1226,77 @@ class MainActivity : ComponentActivity() {
     // HOME DISC ROTATION CONTROL
 
     private fun syncMiniDiscAnimation() {
-        val animator = miniDiscAnimator ?: return
+        val target = miniDiscContainer ?: return
 
         if (Engine.isPlaying) {
-            if (!animator.isStarted) {
-                animator.start()
-            } else if (!animator.isRunning) {
-                animator.resume()
+            if (miniDiscAnimator?.isRunning == true) return
+
+            miniDiscAnimator?.cancel()
+            val startRotation = target.rotation
+
+            miniDiscAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+                duration = 12000L
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+
+                addUpdateListener { animation ->
+                    val angle = animation.animatedValue as Float
+                    target.rotation = (startRotation + angle) % 360f
+                }
+
+                start()
             }
         } else {
-            if (animator.isRunning) animator.pause()
+            miniDiscAnimator?.cancel()
+            miniDiscAnimator = null
         }
+    }
+
+    private fun applyMiniDiscStyle() {
+        val image = miniDisc ?: return
+        val badge = miniStyleBadge ?: return
+
+        val stroke = when (miniAnimationStyle) {
+            0 -> 0xFFB0B0B0.toInt()
+            1 -> 0xFF55C8FF.toInt()
+            2 -> 0xFFFFB74D.toInt()
+            3 -> 0xFF66E0B8.toInt()
+            else -> 0xFFFF4FE1.toInt()
+        }
+
+        image.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+
+            setColor(
+                when (miniAnimationStyle) {
+                    2 -> 0xFF252525.toInt()
+                    3 -> 0xFF172B28.toInt()
+                    4 -> 0xFF24102D.toInt()
+                    else -> skin.card
+                }
+            )
+
+            setStroke(
+                dp(if (miniAnimationStyle == 4) 4 else 3),
+                stroke
+            )
+        }
+
+        badge.text = miniStyleSymbols[miniAnimationStyle]
+        badge.setTextColor(stroke)
+
+        badge.textSize =
+            if (miniAnimationStyle == 2 || miniAnimationStyle == 3) 28f
+            else 24f
+
+        badge.setShadowLayer(
+            dp(if (miniAnimationStyle == 4) 7 else 3).toFloat(),
+            0f,
+            0f,
+            stroke
+        )
+
+        badge.invalidate()
     }
 
     private val ticker = object : Runnable {
@@ -1226,7 +1331,9 @@ class MainActivity : ComponentActivity() {
 
         if (currentUri != miniDisplayedUri) {
             miniDisplayedUri = currentUri
-            miniDisc?.rotation = 0f
+            miniDiscAnimator?.cancel()
+            miniDiscAnimator = null
+            miniDiscContainer?.rotation = 0f
 
             val bitmap = track?.let { artwork(it) }
 
@@ -1237,6 +1344,8 @@ class MainActivity : ComponentActivity() {
                     android.R.drawable.ic_media_play
                 )
             }
+
+            applyMiniDiscStyle()
         }
 
         nowTitle.text = track?.title ?: "Choose a song"
