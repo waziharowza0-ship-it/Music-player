@@ -311,4 +311,44 @@ class MainActivity : ComponentActivity() {
         }
         col.addView(button("Rescan music") { scan() }, lp(MATCH, WRAP, 0, 10))
         Engine.tracks.forEachIndexed { i, t ->
-            col.addView(songRow(t, Engine.tracks,
+            col.addView(songRow(t, Engine.tracks, i), lp(MATCH, WRAP, 0, 8))
+        }
+        return scroll(col)
+    }
+
+    private fun foldersView(): View {
+        val col = column()
+        val open = openFolder
+        if (open == null) {
+            val groups = Engine.tracks.groupBy { it.folder }
+            if (groups.isEmpty()) {
+                col.addView(label("No folders yet. Allow music access, then tap Rescan in Songs.", 13f, skin.sub))
+            }
+            groups.keys.sortedBy { it.lowercase() }.forEach { name ->
+                col.addView(folderRow(name, groups[name]?.size ?: 0), lp(MATCH, WRAP, 0, 8))
+            }
+        } else {
+            val list = Engine.tracks.filter { it.folder == open }
+            col.addView(label("←  Back to folders", 14f, skin.accent, true).apply {
+                setPadding(0, dp(4), 0, dp(10))
+                setOnClickListener {
+                    openFolder = null
+                    showTab(TAB_FOLDERS)
+                }
+            })
+            col.addView(label("📁  $open", 16f, skin.text, true), lp(MATCH, WRAP, 0, 8))
+            if (list.isNotEmpty()) {
+                col.addView(button("▶  Play all") { Engine.playContext(list, 0) }, lp(MATCH, WRAP, 0, 10))
+            }
+            list.forEachIndexed { i, t ->
+                col.addView(songRow(t, list, i), lp(MATCH, WRAP, 0, 8))
+            }
+        }
+        return scroll(col)
+    }
+
+    private fun folderRow(name: String, count: Int): View {
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 14)
+            setPadding(dp(14), d
