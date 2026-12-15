@@ -347,8 +347,289 @@ class MainActivity : ComponentActivity() {
         return scroll(col)
     }
 
+    
     private fun folderRow(name: String, count: Int): View {
         val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(skin.card, 14)
-            setPadding(dp(14), d
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        info.addView(label("📁  $name", 15f, skin.text, true))
+        info.addView(label("$count songs", 12f, skin.sub))
+
+        row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(label("›", 24f, skin.accent, true))
+        row.setOnClickListener {
+            openFolder = name
+            showTab(TAB_FOLDERS)
+        }
+        return row
+    }
+
+    private fun songRow(
+        track: Track,
+        list: List<Track>,
+        index: Int
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 14)
+            setPadding(dp(12), dp(10), dp(10), dp(10))
+        }
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val title = label(track.title, 14f, skin.text, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        val artist = label(track.artist, 12f, skin.sub).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        info.addView(title)
+        info.addView(artist)
+
+        val heart = label(
+            if (Engine.isFav(track)) "♥" else "♡",
+            23f,
+            skin.accent,
+            true
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(6), dp(6), dp(6))
+            setOnClickListener {
+                Engine.toggleFav(track)
+                refresh()
+            }
+        }
+
+        row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(heart)
+
+        rows.add(RowRef(track, title, heart))
+
+        row.setOnClickListener {
+            Engine.playContext(list, index)
+            refresh()
+        }
+
+        return row
+    }
+
+    private fun favoritesView(): View {
+        val col = column()
+        val favs = Engine.favTracks()
+
+        col.addView(label("Your Favorites", 18f, skin.text, true),
+            lp(MATCH, WRAP, 0, 12))
+
+        if (favs.isEmpty()) {
+            col.addView(
+                label("No favorite songs yet. Tap ♡ beside a song to add it.",
+                    13f, skin.sub)
+            )
+        } else {
+            col.addView(
+                button("▶  Play favorites") {
+                    Engine.playContext(favs, 0)
+                },
+                lp(MATCH, WRAP, 0, 12)
+            )
+
+            favs.forEachIndexed { i, track ->
+                col.addView(
+                    songRow(track, favs, i),
+                    lp(MATCH, WRAP, 0, 8)
+                )
+            }
+        }
+        return scroll(col)
+    }
+
+    private fun equalizerView(): View {
+        val col = column()
+
+        col.addView(label("Equalizer", 20f, skin.text, true),
+            lp(MATCH, WRAP, 0, 8))
+
+        val presets = Engine.eqPresetNames()
+
+        if (Engine.eqBands() == 0) {
+            col.addView(
+                label(
+                    "Equalizer is not available on this device.",
+                    13f,
+                    skin.sub
+                )
+            )
+            return scroll(col)
+        }
+
+        col.addView(label("Presets", 14f, skin.sub, true),
+            lp(MATCH, WRAP, 0, 8))
+
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val presetScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(presetRow)
+        }
+
+        presets.forEachIndexed { index, name ->
+            presetRow.addView(
+                chip(name, Engine.eqPreset() == index) {
+                    Engine.usePreset(index)
+                    showTab(TAB_EQ)
+                },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply {
+                    rightMargin = dp(8)
+                }
+            )
+        }
+
+        col.addView(presetScroll, lp(MATCH, WRAP, 0, 14))
+
+        val range = Engine.eqRange()
+
+        for (i in 0 until Engine.eqBands()) {
+            val hz = Engine.eqHz(i)
+
+            col.addView(
+                label(fmtHz(hz), 13f, skin.text, true),
+                lp(MATCH, WRAP, 6, 0)
+            )
+
+            val value = label(
+                fmtDb(Engine.eqLevel(i)),
+                11f,
+                skin.sub
+            )
+
+            val seekBar = SeekBar(this).apply {
+                max = (range[1] - range[0]).coerceAtLeast(1)
+                progress = Engine.eqLevel(i) - range[0]
+                progressTintList = ColorStateList.valueOf(skin.accent)
+                thumbTintList = ColorStateList.valueOf(skin.accent)
+            }
+
+            seekBar.setOnSeekBarChangeListener(
+                object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(
+                        sb: SeekBar?,
+                        progress: Int,
+                        fromUser: Boolean
+                    ) {
+                        val level = progress + range[0]
+                        value.text = fmtDb(level)
+                        if (fromUser) Engine.setEqBand(i, level)
+                    }
+
+                    override fun onStartTrackingTouch(sb: SeekBar?) {}
+
+                    override fun onStopTrackingTouch(sb: SeekBar?) {}
+                }
+            )
+
+            col.addView(value)
+            col.addView(seekBar, lp(MATCH, WRAP, 0, 4))
+        }
+
+        col.addView(
+            button("Reset Equalizer") {
+                Engine.resetEq()
+                showTab(TAB_EQ)
+            },
+            lp(MATCH, WRAP, 14, 8)
+        )
+
+        return scroll(col)
+    }
+
+    private fun themeView(): View {
+        val col = column()
+
+        col.addView(label("Choose Theme", 20f, skin.text, true),
+            lp(MATCH, WRAP, 0, 14))
+
+        SKINS.forEachIndexed { index, item ->
+            val selected = skin.name == item.name
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(item.card, 14)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+            }
+
+            val name = label(
+                item.name,
+                15f,
+                item.text,
+                true
+            )
+
+            row.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+            row.addView(
+                label(if (selected) "✓" else "○", 20f, item.accent, true)
+            )
+
+            row.setOnClickListener {
+                prefs.edit().putInt("skin", index).apply()
+                skin = item
+                buildUi()
+                showTab(TAB_THEME)
+            }
+
+            col.addView(row, lp(MATCH, WRAP, 0, 10))
+        }
+
+        return scroll(col)
+    }
+
+    private fun refresh() {
+        if (!::nowTitle.isInitialized) return
+
+        val track = Engine.currentTrack()
+
+        nowTitle.text = track?.title ?: "Choose a song"
+        nowArtist.text = track?.artist ?: "Bass Player"
+
+        bPlay.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+        bShuffle.setTextColor(
+            if (Engine.shuffle) skin.accent else skin.text
+        )
+
+        bRepeat.text = when (Engine.repeat) {
+            1 -> "🔁"
+            2 -> "🔂"
+            else -> "↻"
+        }
+
+        bRepeat.setTextColor(
+            if (Engine.repeat == 0) skin.text else skin.accent
+        )
+
+        bFav.text = if (Engine.isFav(track)) "♥" else "♡"
+
+        rows.forEach { item ->
+            item.heart.text =
+                if (Engine.isFav(item.track)) "♥" else "♡"
+        }
+    }
+}
+
