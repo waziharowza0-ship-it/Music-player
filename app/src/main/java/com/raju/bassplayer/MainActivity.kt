@@ -3,6 +3,7 @@ package com.raju.bassplayer
 
 import android.Manifest
 import android.animation.ObjectAnimator
+import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -15,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -453,19 +455,26 @@ class MainActivity : ComponentActivity() {
     }
 
     // AUDIO EFFECTS AND EQUALIZER
+
     private fun equalizerView(): View {
         val col = column()
 
         col.addView(label("Audio Effects", 22f, skin.text, true))
 
         // Bass Boost
+
         col.addView(
             label("Bass Boost", 18f, skin.text, true),
             lp(MATCH, WRAP, 12, 4)
         )
 
         col.addView(
-            button(if (Engine.isBassEnabled()) "Bass Boost: ON" else "Bass Boost: OFF") {
+            button(
+                if (Engine.isBassEnabled())
+                    "Bass Boost: ON"
+                else
+                    "Bass Boost: OFF"
+            ) {
                 Engine.toggleBass()
                 showTab(3)
             },
@@ -474,8 +483,10 @@ class MainActivity : ComponentActivity() {
 
         col.addView(
             label(
-                if (Engine.bassAvailable()) "Bass effect active"
-                else "Play a song to activate Bass Boost",
+                if (Engine.bassAvailable())
+                    "Bass effect active"
+                else
+                    "Play a song to activate Bass Boost",
                 12f,
                 skin.sub
             )
@@ -504,6 +515,7 @@ class MainActivity : ComponentActivity() {
         col.addView(bassBar, lp(MATCH, WRAP, 0, 12))
 
         // 3D Virtualizer
+
         col.addView(
             label("3D Virtualizer", 18f, skin.text, true)
         )
@@ -523,8 +535,10 @@ class MainActivity : ComponentActivity() {
 
         col.addView(
             label(
-                if (Engine.virtualizerAvailable()) "3D effect active"
-                else "Play a song to activate 3D Virtualizer",
+                if (Engine.virtualizerAvailable())
+                    "3D effect active"
+                else
+                    "Play a song to activate 3D Virtualizer",
                 12f,
                 skin.sub
             )
@@ -555,14 +569,17 @@ class MainActivity : ComponentActivity() {
         col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
 
         // Equalizer
+
         col.addView(
             label("Equalizer", 22f, skin.text, true)
         )
 
         col.addView(
             button(
-                if (Engine.isEqEnabled()) "Equalizer: ON"
-                else "Equalizer: OFF"
+                if (Engine.isEqEnabled())
+                    "Equalizer: ON"
+                else
+                    "Equalizer: OFF"
             ) {
                 Engine.toggleEq()
                 showTab(3)
@@ -581,21 +598,101 @@ class MainActivity : ComponentActivity() {
             return scroll(col)
         }
 
-        Engine.eqPresetNames().forEachIndexed { index, name ->
-            col.addView(
-                button(name) {
+        // Save custom preset button
+
+        col.addView(
+            button("＋  SAVE MY EQ PRESET") {
+                showSavePresetDialog()
+            },
+            lp(MATCH, WRAP, 0, 12)
+        )
+
+        // Built-in and custom presets
+
+        col.addView(
+            label("Presets", 17f, skin.text, true),
+            lp(MATCH, WRAP, 0, 8)
+        )
+
+        val presetNames = Engine.eqPresetNames()
+
+        presetNames.forEachIndexed { index, name ->
+
+            val custom = name.startsWith("★ ")
+            val cleanName = if (custom) name.removePrefix("★ ") else name
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            val loadButton = button(name) {
+                if (custom) {
+                    val loaded = Engine.loadEqPreset(cleanName)
+                    Toast.makeText(
+                        this,
+                        if (loaded) "Preset loaded" else "Preset not found",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
                     Engine.usePreset(index)
-                    showTab(3)
-                },
-                lp(MATCH, WRAP, 0, 6)
+                }
+                showTab(3)
+            }
+
+            row.addView(
+                loadButton,
+                LinearLayout.LayoutParams(0, WRAP, 1f)
             )
+
+            if (custom) {
+                row.addView(
+                    button("✕") {
+                        AlertDialog.Builder(this)
+                            .setTitle("Delete preset?")
+                            .setMessage("Delete \"$cleanName\"?")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete") { _, _ ->
+                                val deleted = Engine.deleteEqPreset(cleanName)
+                                Toast.makeText(
+                                    this,
+                                    if (deleted) "Preset deleted"
+                                    else "Delete failed",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                showTab(3)
+                            }
+                            .show()
+                    },
+                    LinearLayout.LayoutParams(
+                        dp(58),
+                        WRAP
+                    ).apply {
+                        leftMargin = dp(6)
+                    }
+                )
+            }
+
+            col.addView(row, lp(MATCH, WRAP, 0, 6))
         }
+
+        // Ten-band EQ sliders
+
+        col.addView(
+            label("10 Band Equalizer", 18f, skin.text, true),
+            lp(MATCH, WRAP, 12, 8)
+        )
 
         val range = Engine.eqRange()
 
         for (i in 0 until Engine.eqBands()) {
             col.addView(
-                label("${Engine.eqHz(i)} Hz", 13f, skin.text, true)
+                label(
+                    "${Engine.eqHz(i)} Hz",
+                    13f,
+                    skin.text,
+                    true
+                )
             )
 
             val bar = SeekBar(this).apply {
@@ -633,6 +730,55 @@ class MainActivity : ComponentActivity() {
         )
 
         return scroll(col)
+    }
+
+    // SAVE CUSTOM EQ PRESET
+
+    private fun showSavePresetDialog() {
+        val input = EditText(this).apply {
+            hint = "Enter preset name"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(
+                input,
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Save Equalizer Preset")
+            .setMessage("Give your EQ setting a name.")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim()
+
+                if (name.isEmpty()) {
+                    Toast.makeText(
+                        this,
+                        "Please enter a preset name",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val saved = Engine.saveEqPreset(name)
+
+                    Toast.makeText(
+                        this,
+                        if (saved) "Preset saved successfully"
+                        else "Invalid preset name",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    showTab(3)
+                }
+            }
+            .show()
     }
 
     private fun themeView(): View {
@@ -779,8 +925,8 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
         }
 
-        outer.addView(detailTitle)
-        outer.addView(detailArtist, lp(MATCH, WRAP, 4, 8))
+        outer.addView(detailTitle!!)
+        outer.addView(detailArtist!!, lp(MATCH, WRAP, 4, 8))
 
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -804,7 +950,8 @@ class MainActivity : ComponentActivity() {
 
         outer.addView(times)
 
-        // Poweramp-style slim seek bar
+        // Poweramp-style seek bar
+
         val trackHeight = dp(3)
 
         val seekBackground = GradientDrawable().apply {
