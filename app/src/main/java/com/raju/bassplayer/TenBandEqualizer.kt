@@ -13,7 +13,6 @@ import java.nio.ByteOrder
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.cos
-import kotlin.math.sqrt
 
 class TenBandEqualizer : BaseAudioProcessor() {
 
@@ -77,6 +76,7 @@ class TenBandEqualizer : BaseAudioProcessor() {
         gains = FloatArray(10) { index ->
             values[index].coerceIn(-12f, 12f)
         }
+
         updateCoefficients()
     }
 
@@ -148,6 +148,7 @@ class TenBandEqualizer : BaseAudioProcessor() {
         if (!inputBuffer.hasRemaining()) return
 
         val size = inputBuffer.remaining()
+
         val output = replaceOutputBuffer(size)
             .order(ByteOrder.LITTLE_ENDIAN)
 
@@ -160,15 +161,13 @@ class TenBandEqualizer : BaseAudioProcessor() {
             for (channel in 0 until frameSamples) {
 
                 val raw = input.short.toInt()
-
                 var sample = raw / 32768.0
 
                 for (band in 0 until 10) {
 
-                    val c = coefficients[band]
-
                     if (gains[band] == 0f) continue
 
+                    val c = coefficients[band]
                     val state = states[band][channel]
 
                     val result =
@@ -187,7 +186,10 @@ class TenBandEqualizer : BaseAudioProcessor() {
                 }
 
                 val clipped = sample.coerceIn(-1.0, 0.999969)
-                output.putShort((clipped * 32768.0).toInt().toShort())
+
+                output.putShort(
+                    (clipped * 32768.0).toInt().toShort()
+                )
             }
         }
 
@@ -195,9 +197,7 @@ class TenBandEqualizer : BaseAudioProcessor() {
         output.flip()
     }
 
-    override fun onFlush(
-        streamMetadata: AudioProcessor.StreamMetadata
-    ) {
+    override fun onFlush() {
         clearStates()
     }
 
