@@ -1200,10 +1200,3 @@ class MainActivity : ComponentActivity() {
 
         syncDiscAnimation()
     }
-
-    override fun onDestroy() {
-        ui.removeCallbacks(ticker)
-        largeDeck?.setPlaying(false)
-        miniDeck?.setPlaying(false)
-        super.onDestroy()
-    }
