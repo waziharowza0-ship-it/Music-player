@@ -187,19 +187,28 @@ object Engine {
         eq?.getBandLevel(i.toShort())?.toInt() ?: 0
     } catch (_: Exception) { 0 }
 
-    fun eqRange(): IntArray = try {
-        val r = eq?.bandLevelRange ?: return intArrayOf(0, 0)
+    fun eqRange(): IntArray {
+    return try {
+        val r = eq?.bandLevelRange
+            ?: return intArrayOf(0, 0)
+
         intArrayOf(r[0].toInt(), r[1].toInt())
     } catch (_: Exception) {
         intArrayOf(0, 0)
     }
+}
 
-    fun eqPresetNames(): List<String> = try {
+    fun eqPresetNames(): List<String> {
+    return try {
         val e = eq ?: return emptyList()
+
         (0 until e.numberOfPresets.toInt()).map {
             e.getPresetName(it.toShort())
         }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
 
     fun eqPreset(): Int = prefs.getInt("preset", -1)
 
