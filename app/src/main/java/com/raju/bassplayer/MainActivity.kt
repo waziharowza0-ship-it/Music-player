@@ -993,6 +993,7 @@ fun pauseAll() {
         try { other.pause() } catch (e: Exception) {}
     }
 }
+fun play(i: Int) {
         if (i !in uris.indices) return
         cancelFade()
         prepToken++
