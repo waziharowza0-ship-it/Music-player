@@ -13,7 +13,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 class RajuRenderersFactory(
     context: Context,
-    val tenBandEqualizer: TenBandEqualizer
+    private val tenBandEqualizer: TenBandEqualizer
 ) : DefaultRenderersFactory(context) {
 
     override fun buildAudioSink(
@@ -23,7 +23,7 @@ class RajuRenderersFactory(
     ): AudioSink {
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioOutputPlaybackParameters(
+            .setEnableAudioTrackPlaybackParams(
                 enableAudioOutputPlaybackParams
             )
             .setAudioProcessors(
