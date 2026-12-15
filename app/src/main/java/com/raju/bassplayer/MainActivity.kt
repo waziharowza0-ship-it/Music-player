@@ -452,114 +452,134 @@ class MainActivity : ComponentActivity() {
         return scroll(col)
     }
 
-    
-private fun equalizerView(): View {
-    val col = column()
+    // AUDIO EFFECTS AND EQUALIZER
+    private fun equalizerView(): View {
+        val col = column()
 
-    col.addView(label("Audio Effects", 22f, skin.text, true))
+        col.addView(label("Audio Effects", 22f, skin.text, true))
 
-    // Bass Boost
-    col.addView(label("Bass Boost", 18f, skin.text, true), lp(MATCH, WRAP, 12, 4))
-    col.addView(
-        button(if (Engine.isBassEnabled()) "Bass Boost: ON" else "Bass Boost: OFF") {
-            Engine.toggleBass()
-            showTab(3)
-        },
-        lp(MATCH, WRAP, 0, 4)
-    )
-    col.addView(
-        label(if (Engine.bassAvailable()) "Bass effect active" else "Play a song to activate Bass Boost", 12f, skin.sub)
-    )
-    val bassBar = SeekBar(this).apply {
-        max = 1000
-        progress = Engine.bassValue().coerceIn(0, 1000)
-    }
-    bassBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-            if (fromUser) Engine.setBassStrength(progress)
-        }
-        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-    })
-    col.addView(bassBar, lp(MATCH, WRAP, 0, 12))
-
-    // 3D Virtualizer
-    col.addView(label("3D Virtualizer", 18f, skin.text, true))
-    col.addView(
-        button(if (Engine.isVirtualizerEnabled()) "3D Virtualizer: ON" else "3D Virtualizer: OFF") {
-            Engine.toggleVirtualizer()
-            showTab(3)
-        },
-        lp(MATCH, WRAP, 0, 4)
-    )
-    col.addView(
-        label(if (Engine.virtualizerAvailable()) "3D effect active" else "Play a song to activate 3D Virtualizer", 12f, skin.sub)
-    )
-    val virtualizerBar = SeekBar(this).apply {
-        max = 1000
-        progress = Engine.virtualizerValue().coerceIn(0, 1000)
-    }
-    virtualizerBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-            if (fromUser) Engine.setVirtualizerStrength(progress)
-        }
-        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-    })
-    col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
-
-    // Equalizer
-    col.addView(label("Equalizer", 22f, skin.text, true))
-    col.addView(
-        button(if (Engine.isEqEnabled()) "Equalizer: ON" else "Equalizer: OFF") {
-            Engine.toggleEq()
-            showTab(3)
-        },
-        lp(MATCH, WRAP, 0, 12)
-    )
-
-    if (!Engine.eqAvailable() || Engine.eqBands() == 0) {
-        col.addView(label("Play a song to activate the equalizer.", 14f, skin.sub))
-        return scroll(col)
-    }
-
-    Engine.eqPresetNames().forEachIndexed { index, name ->
+        // Bass Boost
         col.addView(
-            button(name) {
-                Engine.usePreset(index)
+            label("Bass Boost", 18f, skin.text, true),
+            lp(MATCH, WRAP, 12, 4)
+        )
+
+        col.addView(
+            button(if (Engine.isBassEnabled()) "Bass Boost: ON" else "Bass Boost: OFF") {
+                Engine.toggleBass()
                 showTab(3)
             },
-            lp(MATCH, WRAP, 0, 6)
+            lp(MATCH, WRAP, 0, 4)
         )
-    }
 
-    val range = Engine.eqRange()
-    for (i in 0 until Engine.eqBands()) {
-        col.addView(label("${Engine.eqHz(i)} Hz", 13f, skin.text, true))
-        val bar = SeekBar(this).apply {
-            max = (range[1] - range[0]).coerceAtLeast(1)
-            progress = (Engine.eqLevel(i) - range[0]).coerceIn(0, max)
+        col.addView(
+            label(
+                if (Engine.bassAvailable()) "Bass effect active"
+                else "Play a song to activate Bass Boost",
+                12f,
+                skin.sub
+            )
+        )
+
+        val bassBar = SeekBar(this).apply {
+            max = 1000
+            progress = Engine.bassValue().coerceIn(0, 1000)
         }
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) Engine.setEqBand(i, progress + range[0])
+
+        bassBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) Engine.setBassStrength(progress)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        col.addView(bar)
-    }
+        )
 
-    col.addView(
-        button("Reset Equalizer") {
-            Engine.resetEq()
-            showTab(3)
-        },
-        lp(MATCH, WRAP, 12)
-    )
-    return scroll(col)
-}
+        col.addView(bassBar, lp(MATCH, WRAP, 0, 12))
 
+        // 3D Virtualizer
+        col.addView(
+            label("3D Virtualizer", 18f, skin.text, true)
+        )
+
+        col.addView(
+            button(
+                if (Engine.isVirtualizerEnabled())
+                    "3D Virtualizer: ON"
+                else
+                    "3D Virtualizer: OFF"
+            ) {
+                Engine.toggleVirtualizer()
+                showTab(3)
+            },
+            lp(MATCH, WRAP, 0, 4)
+        )
+
+        col.addView(
+            label(
+                if (Engine.virtualizerAvailable()) "3D effect active"
+                else "Play a song to activate 3D Virtualizer",
+                12f,
+                skin.sub
+            )
+        )
+
+        val virtualizerBar = SeekBar(this).apply {
+            max = 1000
+            progress = Engine.virtualizerValue().coerceIn(0, 1000)
+        }
+
+        virtualizerBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) {
+                        Engine.setVirtualizerStrength(progress)
+                    }
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            }
+        )
+
+        col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
+
+        // Equalizer
+        col.addView(
+            label("Equalizer", 22f, skin.text, true)
+        )
+
+        col.addView(
+            button(
+                if (Engine.isEqEnabled()) "Equalizer: ON"
+                else "Equalizer: OFF"
+            ) {
+                Engine.toggleEq()
+                showTab(3)
+            },
+            lp(MATCH, WRAP, 0, 12)
+        )
+
+        if (!Engine.eqAvailable() || Engine.eqBands() == 0) {
+            col.addView(
+                label(
+                    "Play a song to activate the equalizer.",
+                    14f,
+                    skin.sub
+                )
+            )
+            return scroll(col)
+        }
 
         Engine.eqPresetNames().forEachIndexed { index, name ->
             col.addView(
@@ -774,6 +794,7 @@ private fun equalizerView(): View {
             timeCurrent,
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
+
         times.addView(
             timeTotal,
             LinearLayout.LayoutParams(0, WRAP, 1f).apply {
