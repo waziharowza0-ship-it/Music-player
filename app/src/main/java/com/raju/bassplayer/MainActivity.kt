@@ -498,506 +498,501 @@ object Engine {
             if (line.isBlank()) continue
             val p = line.split("\t")
             val l = ArrayList<String>()
-            for (k in 1 until p.size) if (p[k].isNotBlank()) l.add(p[k])
-            playlists[p[0]] = l
+                for (k in 1 until p.size) if (p[k].isNotBlank()) l.add(p[k])
+    playlists[p[0]] = l
+}
+val ly = prefs.getString("lyr", "") ?: ""
+for (line in ly.split("\n")) {
+    if (line.isBlank()) continue
+    val p = line.split("\t")
+    if (p.size >= 2) lyrics[p[0]] = p[1]
+}
+ready = true
+hand.postDelayed(mon, 500)
+}
+
+fun playing(): Boolean = try { mp.isPlaying } catch (e: Exception) { false }
+
+private fun xfMs(): Int = prefs.getInt("xf", 0) * 1000
+
+fun setCrossfade(s: Int) {
+    prefs.edit().putInt("xf", s).apply()
+    if (fading) return
+    if (s > 0 && gaplessSet) {
+        try { mp.setNextMediaPlayer(null) } catch (e: Exception) {}
+        gaplessSet = false
+    } else if (s == 0 && nextReady && !gaplessSet) {
+        try { mp.setNextMediaPlayer(other); gaplessSet = true } catch (e: Exception) {}
+    }
+}
+
+private fun bindSession(p: MediaPlayer) {
+    try { if (p.audioSessionId != sid) p.audioSessionId = sid } catch (e: Exception) {}
+}
+
+// ---------- Equalizer (basic / 10 band / 31 band) ----------
+
+private fun ln(x: Float): Float = Math.log(x.toDouble()).toFloat()
+
+private fun loadGains(key: String, arr: FloatArray) {
+    val s = prefs.getString(key, "") ?: ""
+    if (s.isEmpty()) return
+    val p = s.split(",")
+    for (i in arr.indices) {
+        if (i < p.size) arr[i] = p[i].toFloatOrNull() ?: 0f
+    }
+}
+
+private fun saveGains(key: String, arr: FloatArray) {
+    prefs.edit().putString(key, arr.joinToString(",")).apply()
+}
+
+fun saveGainsNow() {
+    saveGains("g10", g10)
+    saveGains("g31", g31)
+}
+
+fun freqs(): FloatArray = if (eqMode == 2) F31 else F10
+fun gains(): FloatArray = if (eqMode == 2) g31 else g10
+fun activeMode(): Int = if (dp != null) eqMode else 0
+
+private fun toneAt(f: Float): Float {
+    val b = if (f <= 100f) 1f else if (f >= 1000f) 0f else 1f - ln(f / 100f) / ln(10f)
+    val t = if (f <= 1500f) 0f else if (f >= 10000f) 1f else ln(f / 1500f) / ln(10000f / 1500f)
+    return toneBass * b + toneTreble * t
+}
+
+private fun releaseDp() {
+    try { dp?.release() } catch (e: Throwable) {}
+    dp = null
+}
+
+@androidx.annotation.RequiresApi(28)
+private fun buildDp() {
+    val n = freqs().size
+    val cfg = try {
+        DynamicsProcessing.Config.Builder(
+            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+            true, n, false, 0, false, 0, true
+        ).build()
+    } catch (e: Exception) {
+        DynamicsProcessing.Config.Builder(
+            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+            true, n, false, 0, false, 0, false
+        ).build()
+    }
+    val d = DynamicsProcessing(0, sid, cfg)
+    try {
+        d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
+    } catch (e: Exception) {}
+    d.enabled = true
+    dp = d
+}
+
+@androidx.annotation.RequiresApi(28)
+private fun applyDpBand(i: Int) {
+    val d = dp ?: return
+    val f = freqs()
+    val g = gains()
+    if (i !in f.indices) return
+    val cut = if (i < f.size - 1) Math.sqrt((f[i] * f[i + 1]).toDouble()).toFloat() else 20000f
+    val gain = (g[i] + toneAt(f[i])).coerceIn(-15f, 15f)
+    try {
+        d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cut, gain))
+    } catch (e: Exception) {}
+}
+
+@androidx.annotation.RequiresApi(28)
+private fun applyDpAll() {
+    val f = freqs()
+    for (i in f.indices) applyDpBand(i)
+}
+
+private fun applyBasic() {
+    val q = eq ?: return
+    try {
+        val r = q.bandLevelRange
+        val lo = r[0].toInt()
+        val hi = r[1].toInt()
+        for (i in 0 until q.numberOfBands.toInt()) {
+            val base = prefs.getInt("b$i", 0)
+            val hz = q.getCenterFreq(i.toShort()) / 1000f
+            val lvl = (base + toneAt(hz) * 100f).toInt().coerceIn(lo, hi)
+            q.setBandLevel(i.toShort(), lvl.toShort())
         }
-        val ly = prefs.getString("lyr", "") ?: ""
-        for (line in ly.split("\n")) {
-            if (line.isBlank()) continue
-            val p = line.split("\t")
-            if (p.size >= 2) lyrics[p[0]] = p[1]
-        }
-        ready = true
-        hand.postDelayed(mon, 500)
+    } catch (e: Exception) {}
+}
+
+fun applyEq() {
+    if (dp != null && Build.VERSION.SDK_INT >= 28) applyDpAll() else applyBasic()
+}
+
+fun applyEqBand(i: Int) {
+    if (dp != null && Build.VERSION.SDK_INT >= 28) applyDpBand(i)
+}
+
+fun rebuildEq() {
+    releaseDp()
+    var ok = false
+    if (eqMode != 0 && Build.VERSION.SDK_INT >= 28) {
+        ok = try { buildDp(); true } catch (e: Throwable) { releaseDp(); false }
     }
+    if (!ok) eqMode = 0
+    try { eq?.enabled = !ok } catch (e: Exception) {}
+    applyEq()
+}
 
-    fun playing(): Boolean = try { mp.isPlaying } catch (e: Exception) { false }
-
-    private fun xfMs(): Int = prefs.getInt("xf", 0) * 1000
-
-    fun setCrossfade(s: Int) {
-        prefs.edit().putInt("xf", s).apply()
-        if (fading) return
-        if (s > 0 && gaplessSet) {
-            try { mp.setNextMediaPlayer(null) } catch (e: Exception) {}
-            gaplessSet = false
-        } else if (s == 0 && nextReady && !gaplessSet) {
-            try { mp.setNextMediaPlayer(other); gaplessSet = true } catch (e: Exception) {}
-        }
+fun setEqMode(m: Int): Boolean {
+    if (m != 0 && Build.VERSION.SDK_INT < 28) return false
+    eqMode = m
+    prefs.edit().putInt("eqm", m).apply()
+    rebuildEq()
+    if (m != 0 && dp == null) {
+        prefs.edit().putInt("eqm", 0).apply()
+        return false
     }
+    return true
+}
 
-    private fun bindSession(p: MediaPlayer) {
-        try { if (p.audioSessionId != sid) p.audioSessionId = sid } catch (e: Exception) {}
+fun setGain(i: Int, db: Float) {
+    val g = gains()
+    if (i !in g.indices) return
+    g[i] = db
+    applyEqBand(i)
+}
+
+fun resetGains() {
+    gains().fill(0f)
+    applyEq()
+    saveGainsNow()
+}
+
+fun setTone(bass: Int, treble: Int) {
+    toneBass = bass
+    toneTreble = treble
+    prefs.edit().putInt("tb", bass).putInt("tt", treble).apply()
+    applyEq()
+}
+
+private fun fall(x: Float, a: Float, b: Float): Float =
+    if (x <= a) 1f else if (x >= b) 0f else (b - x) / (b - a)
+
+private fun rise(x: Float, a: Float, b: Float): Float = 1f - fall(x, a, b)
+
+private fun presetDb(kind: Int, f: Float): Float {
+    val lf = ln(f) / ln(10f)
+    return when (kind) {
+        1 -> 7f * fall(lf, 2.0f, 2.8f)
+        2 -> 4f * fall(lf, 1.9f, 2.5f) - 2.5f * (rise(lf, 2.4f, 2.8f) * fall(lf, 3.1f, 3.5f)) +
+            4.5f * rise(lf, 3.5f, 3.95f)
+        3 -> -3f * fall(lf, 1.8f, 2.3f) + 4f * (rise(lf, 2.7f, 3.1f) * fall(lf, 3.6f, 4.0f)) -
+            1.5f * rise(lf, 3.9f, 4.2f)
+        4 -> 6f * rise(lf, 3.4f, 3.95f)
+        else -> 0f
     }
+}
 
-    // ---------- Equalizer (basic / 10 band / 31 band) ----------
-
-    private fun ln(x: Float): Float = Math.log(x.toDouble()).toFloat()
-
-    private fun loadGains(key: String, arr: FloatArray) {
-        val s = prefs.getString(key, "") ?: ""
-        if (s.isEmpty()) return
-        val p = s.split(",")
-        for (i in arr.indices) {
-            if (i < p.size) arr[i] = p[i].toFloatOrNull() ?: 0f
-        }
-    }
-
-    private fun saveGains(key: String, arr: FloatArray) {
-        prefs.edit().putString(key, arr.joinToString(",")).apply()
-    }
-
-    fun saveGainsNow() {
-        saveGains("g10", g10)
-        saveGains("g31", g31)
-    }
-
-    fun freqs(): FloatArray = if (eqMode == 2) F31 else F10
-
-    fun gains(): FloatArray = if (eqMode == 2) g31 else g10
-
-    fun activeMode(): Int = if (dp != null) eqMode else 0
-
-    private fun toneAt(f: Float): Float {
-        val b = if (f <= 100f) 1f else if (f >= 1000f) 0f else 1f - ln(f / 100f) / ln(10f)
-        val t = if (f <= 1500f) 0f else if (f >= 10000f) 1f else ln(f / 1500f) / ln(10000f / 1500f)
-        return toneBass * b + toneTreble * t
-    }
-
-    private fun releaseDp() {
-        try { dp?.release() } catch (e: Throwable) {}
-        dp = null
-    }
-
-    @androidx.annotation.RequiresApi(28)
-    private fun buildDp() {
-        val n = freqs().size
-        val cfg = try {
-            DynamicsProcessing.Config.Builder(
-                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                true, n, false, 0, false, 0, true
-            ).build()
-        } catch (e: Exception) {
-            DynamicsProcessing.Config.Builder(
-                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                true, n, false, 0, false, 0, false
-            ).build()
-        }
-        val d = DynamicsProcessing(0, sid, cfg)
-        try {
-            d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
-        } catch (e: Exception) {}
-        d.enabled = true
-        dp = d
-    }
-
-    @androidx.annotation.RequiresApi(28)
-    private fun applyDpBand(i: Int) {
-        val d = dp ?: return
+fun applyPreset(kind: Int) {
+    if (activeMode() != 0) {
         val f = freqs()
         val g = gains()
-        if (i !in f.indices) return
-        val cut = if (i < f.size - 1) Math.sqrt((f[i] * f[i + 1]).toDouble()).toFloat() else 20000f
-        val gain = (g[i] + toneAt(f[i])).coerceIn(-15f, 15f)
-        try {
-            d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cut, gain))
-        } catch (e: Exception) {}
-    }
-
-    @androidx.annotation.RequiresApi(28)
-    private fun applyDpAll() {
-        val f = freqs()
-        for (i in f.indices) applyDpBand(i)
-    }
-
-    private fun applyBasic() {
-        val q = eq ?: return
-        try {
-            val r = q.bandLevelRange
-            val lo = r[0].toInt()
-            val hi = r[1].toInt()
-            for (i in 0 until q.numberOfBands.toInt()) {
-                val base = prefs.getInt("b$i", 0)
-                val hz = q.getCenterFreq(i.toShort()) / 1000f
-                val lvl = (base + toneAt(hz) * 100f).toInt().coerceIn(lo, hi)
-                q.setBandLevel(i.toShort(), lvl.toShort())
-            }
-        } catch (e: Exception) {}
-    }
-
-    fun applyEq() {
-        if (dp != null && Build.VERSION.SDK_INT >= 28) applyDpAll() else applyBasic()
-    }
-
-    fun applyEqBand(i: Int) {
-        if (dp != null && Build.VERSION.SDK_INT >= 28) applyDpBand(i)
-    }
-
-    fun rebuildEq() {
-        releaseDp()
-        var ok = false
-        if (eqMode != 0 && Build.VERSION.SDK_INT >= 28) {
-            ok = try { buildDp(); true } catch (e: Throwable) { releaseDp(); false }
+        for (i in f.indices) {
+            g[i] = (Math.round(presetDb(kind, f[i]) * 2f) / 2f).coerceIn(-12f, 12f)
         }
-        if (!ok) eqMode = 0
-        try { eq?.enabled = !ok } catch (e: Exception) {}
-        applyEq()
-    }
-
-    fun setEqMode(m: Int): Boolean {
-        if (m != 0 && Build.VERSION.SDK_INT < 28) return false
-        eqMode = m
-        prefs.edit().putInt("eqm", m).apply()
-        rebuildEq()
-        if (m != 0 && dp == null) {
-            prefs.edit().putInt("eqm", 0).apply()
-            return false
-        }
-        return true
-    }
-
-    fun setGain(i: Int, db: Float) {
-        val g = gains()
-        if (i !in g.indices) return
-        g[i] = db
-        applyEqBand(i)
-    }
-
-    fun resetGains() {
-        gains().fill(0f)
         applyEq()
         saveGainsNow()
-    }
-
-    fun setTone(bass: Int, treble: Int) {
-        toneBass = bass
-        toneTreble = treble
-        prefs.edit().putInt("tb", bass).putInt("tt", treble).apply()
-        applyEq()
-    }
-
-    private fun fall(x: Float, a: Float, b: Float): Float =
-        if (x <= a) 1f else if (x >= b) 0f else (b - x) / (b - a)
-
-    private fun rise(x: Float, a: Float, b: Float): Float = 1f - fall(x, a, b)
-
-    private fun presetDb(kind: Int, f: Float): Float {
-        val lf = ln(f) / ln(10f)
-        return when (kind) {
-            1 -> 7f * fall(lf, 2.0f, 2.8f)
-            2 -> 4f * fall(lf, 1.9f, 2.5f) - 2.5f * (rise(lf, 2.4f, 2.8f) * fall(lf, 3.1f, 3.5f)) +
-                4.5f * rise(lf, 3.5f, 3.95f)
-            3 -> -3f * fall(lf, 1.8f, 2.3f) + 4f * (rise(lf, 2.7f, 3.1f) * fall(lf, 3.6f, 4.0f)) -
-                1.5f * rise(lf, 3.9f, 4.2f)
-            4 -> 6f * rise(lf, 3.4f, 3.95f)
-            else -> 0f
-        }
-    }
-
-    fun applyPreset(kind: Int) {
-        if (activeMode() != 0) {
-            val f = freqs()
-            val g = gains()
-            for (i in f.indices) {
-                g[i] = (Math.round(presetDb(kind, f[i]) * 2f) / 2f).coerceIn(-12f, 12f)
-            }
-            applyEq()
-            saveGainsNow()
-        } else {
-            val q = eq
-            if (q != null) {
-                try {
-                    val r = q.bandLevelRange
-                    for (i in 0 until q.numberOfBands.toInt()) {
-                        val hz = q.getCenterFreq(i.toShort()) / 1000f
-                        val lvl = (presetDb(kind, hz) * 100f).toInt().coerceIn(r[0].toInt(), r[1].toInt())
-                        prefs.edit().putInt("b$i", lvl).apply()
-                    }
-                } catch (e: Exception) {}
-                applyBasic()
-            }
-        }
-        if (kind == 1) setBass(700)
-    }
-
-    fun setBand(i: Int, level: Int) {
-        prefs.edit().putInt("b$i", level).apply()
-        val q = eq ?: return
-        try {
-            val r = q.bandLevelRange
-            val hz = q.getCenterFreq(i.toShort()) / 1000f
-            val lvl = (level + toneAt(hz) * 100f).toInt().coerceIn(r[0].toInt(), r[1].toInt())
-            q.setBandLevel(i.toShort(), lvl.toShort())
-        } catch (e: Exception) {}
-    }
-
-    // ---------- Reverb ----------
-
-    private fun attachReverb(p: MediaPlayer) {
-        val r = rv ?: return
-        try {
-            p.attachAuxEffect(r.id)
-            p.setAuxEffectSendLevel(rvAmt / 100f)
-        } catch (e: Exception) {}
-    }
-
-    fun setReverb(type: Int, amt: Int) {
-        rvType = type.coerceIn(0, 5)
-        rvAmt = amt.coerceIn(0, 100)
-        prefs.edit().putInt("rvt", rvType).putInt("rva", rvAmt).apply()
-        val r = rv ?: return
-        try { r.preset = RV_PRESETS[rvType] } catch (e: Exception) {}
-        try { r.enabled = rvAmt > 0 } catch (e: Exception) {}
-        try { mp.setAuxEffectSendLevel(rvAmt / 100f) } catch (e: Exception) {}
-        try { other.setAuxEffectSendLevel(rvAmt / 100f) } catch (e: Exception) {}
-    }
-
-    // ---------- Other effects ----------
-
-    fun setBass(v: Int) {
-        try { bb?.setStrength(v.toShort()) } catch (e: Exception) {}
-        prefs.edit().putInt("bb", v).apply()
-    }
-    fun setSurround(v: Int) {
-        try { vz?.setStrength(v.toShort()) } catch (e: Exception) {}
-        prefs.edit().putInt("vz", v).apply()
-    }
-    fun setLoud(v: Int) {
-        try { le?.setTargetGain(v) } catch (e: Exception) {}
-        prefs.edit().putInt("le", v).apply()
-    }
-
-    fun lyricFor(gi: Int): String? {
-        if (gi !in uris.indices) return null
-        return lyrics[uris[gi].toString()]
-    }
-
-    fun setLyric(gi: Int, lyricUri: String) {
-        if (gi !in uris.indices) return
-        lyrics[uris[gi].toString()] = lyricUri
-        val s = lyrics.entries.joinToString("\n") { it.key + "\t" + it.value }
-        prefs.edit().putString("lyr", s).apply()
-    }
-
-    fun scanAll(c: Context): Int {
-        var added = 0
-        var dirty = false
-        val pos = HashMap<Uri, Int>()
-        uris.forEachIndexed { i, u -> pos[u] = i }
-        val proj = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.DATA
-        )
-        try {
-            c.contentResolver.query(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj,
-                MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " + MediaStore.Audio.Media.DURATION + ">30000",
-                null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
-            )?.use { cur ->
-                val idc = cur.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                val tc = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                val dc = cur.getColumnIndex(MediaStore.Audio.Media.DATA)
-                while (cur.moveToNext()) {
-                    val u = ContentUris.withAppendedId(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cur.getLong(idc)
-                    )
-                    var f = "Music"
-                    if (dc >= 0) {
-                        val path = cur.getString(dc)
-                        if (path != null) {
-                            val parent = path.substringBeforeLast('/', "")
-                            f = parent.substringAfterLast('/').ifEmpty { "Music" }
-                        }
-                    }
-                    val ex = pos[u]
-                    if (ex != null) {
-                        if (folders[ex] != f) { folders[ex] = f; dirty = true }
-                        continue
-                    }
-                    uris.add(u)
-                    names.add(cur.getString(tc) ?: "Track")
-                    folders.add(f)
-                    added++
+    } else {
+        val q = eq
+        if (q != null) {
+            try {
+                val r = q.bandLevelRange
+                for (i in 0 until q.numberOfBands.toInt()) {
+                    val hz = q.getCenterFreq(i.toShort()) / 1000f
+                    val lvl = (presetDb(kind, hz) * 100f).toInt().coerceIn(r[0].toInt(), r[1].toInt())
+                    prefs.edit().putInt("b$i", lvl).apply()
                 }
-            }
-        } catch (e: Exception) {}
-        if (added > 0 || dirty) saveList()
-        return added
-    }
-
-    fun saveList() {
-        val s = uris.indices.joinToString("\n") {
-            uris[it].toString() + "\t" + names[it].replace('\n', ' ').replace('\t', ' ') +
-                "\t" + folders[it].replace('\n', ' ').replace('\t', ' ')
-        }
-        prefs.edit().putString("list", s).apply()
-    }
-
-    fun savePlaylists() {
-        val s = playlists.entries.joinToString("\n") { e -> e.key + "\t" + e.value.joinToString("\t") }
-        prefs.edit().putString("pl", s).apply()
-    }
-
-    fun createPlaylist(n: String) {
-        if (!playlists.containsKey(n)) {
-            playlists[n] = ArrayList()
-            savePlaylists()
+            } catch (e: Exception) {}
+            applyBasic()
         }
     }
+    if (kind == 1) setBass(700)
+}
 
-    fun addToPlaylist(n: String, gi: Int) {
-        val l = playlists[n] ?: return
-        if (gi !in uris.indices) return
-        val u = uris[gi].toString()
-        if (!l.contains(u)) {
-            l.add(u)
-            savePlaylists()
-        }
-    }
+fun setBand(i: Int, level: Int) {
+    prefs.edit().putInt("b$i", level).apply()
+    val q = eq ?: return
+    try {
+        val r = q.bandLevelRange
+        val hz = q.getCenterFreq(i.toShort()) / 1000f
+        val lvl = (level + toneAt(hz) * 100f).toInt().coerceIn(r[0].toInt(), r[1].toInt())
+        q.setBandLevel(i.toShort(), lvl.toShort())
+    } catch (e: Exception) {}
+}
 
-    fun removeFromPlaylist(n: String, gi: Int) {
-        val l = playlists[n] ?: return
-        if (gi !in uris.indices) return
-        l.remove(uris[gi].toString())
-        savePlaylists()
-    }
+// ---------- Reverb ----------
 
-    fun deletePlaylist(n: String) {
-        playlists.remove(n)
-        savePlaylists()
-    }
+private fun attachReverb(p: MediaPlayer) {
+    val r = rv ?: return
+    try {
+        p.attachAuxEffect(r.id)
+        p.setAuxEffectSendLevel(rvAmt / 100f)
+    } catch (e: Exception) {}
+}
 
-    fun playlistIdx(n: String): List<Int> {
-        val l = playlists[n] ?: return emptyList()
-        val m = HashMap<String, Int>()
-        uris.forEachIndexed { i, u -> m[u.toString()] = i }
-        return l.mapNotNull { m[it] }
-    }
+fun setReverb(type: Int, amt: Int) {
+    rvType = type.coerceIn(0, 5)
+    rvAmt = amt.coerceIn(0, 100)
+    prefs.edit().putInt("rvt", rvType).putInt("rva", rvAmt).apply()
+    val r = rv ?: return
+    try { r.preset = RV_PRESETS[rvType] } catch (e: Exception) {}
+    try { r.enabled = rvAmt > 0 } catch (e: Exception) {}
+    try { mp.setAuxEffectSendLevel(rvAmt / 100f) } catch (e: Exception) {}
+    try { other.setAuxEffectSendLevel(rvAmt / 100f) } catch (e: Exception) {}
+}
 
-    fun playIn(q: List<Int>?, i: Int) {
-        queue = q
-        play(i)
-    }
+// ---------- Other effects ----------
 
-    private fun peekNext(): Int {
-        if (uris.isEmpty() || idx < 0) return -1
-        val q = queue
-        return if (q != null && q.isNotEmpty()) q[(q.indexOf(idx) + 1) % q.size]
-        else (idx + 1) % uris.size
-    }
+fun setBass(v: Int) {
+    try { bb?.setStrength(v.toShort()) } catch (e: Exception) {}
+    prefs.edit().putInt("bb", v).apply()
+}
+fun setSurround(v: Int) {
+    try { vz?.setStrength(v.toShort()) } catch (e: Exception) {}
+    prefs.edit().putInt("vz", v).apply()
+}
+fun setLoud(v: Int) {
+    try { le?.setTargetGain(v) } catch (e: Exception) {}
+    prefs.edit().putInt("le", v).apply()
+}
 
-    private fun unlinkNext() {
-        if (gaplessSet) {
-            try { mp.setNextMediaPlayer(null) } catch (e: Exception) {}
-            gaplessSet = false
-        }
-    }
+fun lyricFor(gi: Int): String? {
+    if (gi !in uris.indices) return null
+    return lyrics[uris[gi].toString()]
+}
 
-    private fun prepareNext() {
-        val a = app ?: return
-        unlinkNext()
-        nextReady = false
-        val tk = ++prepToken
-        val n = peekNext()
-        nextIdx = n
-        try { other.reset() } catch (e: Exception) {}
-        if (n < 0 || n !in uris.indices) return
-        try {
-            bindSession(other)
-            other.setVolume(1f, 1f)
-            other.setWakeMode(a, PowerManager.PARTIAL_WAKE_LOCK)
-            other.setDataSource(a, uris[n])
-            attachReverb(other)
-            other.setOnPreparedListener {
-                if (tk == prepToken && !fading) {
-                    nextReady = true
-                    if (xfMs() == 0) {
-                        try { mp.setNextMediaPlayer(other); gaplessSet = true } catch (e: Exception) {}
+fun setLyric(gi: Int, lyricUri: String) {
+    if (gi !in uris.indices) return
+    lyrics[uris[gi].toString()] = lyricUri
+    val s = lyrics.entries.joinToString("\n") { it.key + "\t" + it.value }
+    prefs.edit().putString("lyr", s).apply()
+}
+
+fun scanAll(c: Context): Int {
+    var added = 0
+    var dirty = false
+    val pos = HashMap<Uri, Int>()
+    uris.forEachIndexed { i, u -> pos[u] = i }
+    val proj = arrayOf(
+        MediaStore.Audio.Media._ID,
+        MediaStore.Audio.Media.TITLE,
+        MediaStore.Audio.Media.DATA
+    )
+    try {
+        c.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj,
+            MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " + MediaStore.Audio.Media.DURATION + ">30000",
+            null, MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
+        )?.use { cur ->
+            val idc = cur.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val tc = cur.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val dc = cur.getColumnIndex(MediaStore.Audio.Media.DATA)
+            while (cur.moveToNext()) {
+                val u = ContentUris.withAppendedId(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cur.getLong(idc)
+                )
+                var f = "Music"
+                if (dc >= 0) {
+                    val path = cur.getString(dc)
+                    if (path != null) {
+                        val parent = path.substringBeforeLast('/', "")
+                        f = parent.substringAfterLast('/').ifEmpty { "Music" }
                     }
                 }
+                val ex = pos[u]
+                if (ex != null) {
+                    if (folders[ex] != f) { folders[ex] = f; dirty = true }
+                    continue
+                }
+                uris.add(u)
+                names.add(cur.getString(tc) ?: "Track")
+                folders.add(f)
+                added++
             }
-            other.prepareAsync()
-        } catch (e: Exception) {}
-    }
-
-    private fun monitor() {
-        val xf = xfMs()
-        if (xf <= 0 || fading || idx < 0 || !nextReady || !playing()) return
-        val d = mp.duration
-        val p = mp.currentPosition
-        if (d <= 0) return
-        val len = minOf(xf, d / 3)
-        val remain = d - p
-        if (remain <= len) startFade(maxOf(remain, 600))
-    }
-
-    private fun startFade(dur: Int) {
-        unlinkNext()
-        val newP = other
-        val old = mp
-        try {
-            newP.setVolume(0f, 0f)
-            newP.start()
-        } catch (e: Exception) {
-            return
         }
-        fading = true
-        mp = newP
-        other = old
-        idx = nextIdx
-        nextReady = false
-        fadeStart = SystemClock.uptimeMillis()
-        fadeDur = dur
-        changed()
-        hand.post(fadeStep)
-    }
+    } catch (e: Exception) {}
+    if (added > 0 || dirty) saveList()
+    return added
+}
 
-    private fun finishFade() {
-        hand.removeCallbacks(fadeStep)
+fun saveList() {
+    val s = uris.indices.joinToString("\n") {
+        uris[it].toString() + "\t" + names[it].replace('\n', ' ').replace('\t', ' ') +
+            "\t" + folders[it].replace('\n', ' ').replace('\t', ' ')
+    }
+    prefs.edit().putString("list", s).apply()
+}
+
+fun savePlaylists() {
+    val s = playlists.entries.joinToString("\n") { e -> e.key + "\t" + e.value.joinToString("\t") }
+    prefs.edit().putString("pl", s).apply()
+}
+
+fun createPlaylist(n: String) {
+    if (!playlists.containsKey(n)) {
+        playlists[n] = ArrayList()
+        savePlaylists()
+    }
+}
+
+fun addToPlaylist(n: String, gi: Int) {
+    val l = playlists[n] ?: return
+    if (gi !in uris.indices) return
+    val u = uris[gi].toString()
+    if (!l.contains(u)) {
+        l.add(u)
+        savePlaylists()
+    }
+}
+
+fun removeFromPlaylist(n: String, gi: Int) {
+    val l = playlists[n] ?: return
+    if (gi !in uris.indices) return
+    l.remove(uris[gi].toString())
+    savePlaylists()
+}
+
+fun deletePlaylist(n: String) {
+    playlists.remove(n)
+    savePlaylists()
+}
+
+fun playlistIdx(n: String): List<Int> {
+    val l = playlists[n] ?: return emptyList()
+    val m = HashMap<String, Int>()
+    uris.forEachIndexed { i, u -> m[u.toString()] = i }
+    return l.mapNotNull { m[it] }
+}
+
+fun playIn(q: List<Int>?, i: Int) {
+    queue = q
+    play(i)
+}
+
+private fun peekNext(): Int {
+    if (uris.isEmpty() || idx < 0) return -1
+    val q = queue
+    return if (q != null && q.isNotEmpty()) q[(q.indexOf(idx) + 1) % q.size]
+    else (idx + 1) % uris.size
+}
+
+private fun unlinkNext() {
+    if (gaplessSet) {
+        try { mp.setNextMediaPlayer(null) } catch (e: Exception) {}
+        gaplessSet = false
+    }
+}
+
+private fun prepareNext() {
+    val a = app ?: return
+    unlinkNext()
+    nextReady = false
+    val tk = ++prepToken
+    val n = peekNext()
+    nextIdx = n
+    try { other.reset() } catch (e: Exception) {}
+    if (n < 0 || n !in uris.indices) return
+    try {
+        bindSession(other)
+        other.setVolume(1f, 1f)
+        other.setWakeMode(a, PowerManager.PARTIAL_WAKE_LOCK)
+        other.setDataSource(a, uris[n])
+        attachReverb(other)
+        other.setOnPreparedListener {
+            if (tk == prepToken && !fading) {
+                nextReady = true
+                if (xfMs() == 0) {
+                    try { mp.setNextMediaPlayer(other); gaplessSet = true } catch (e: Exception) {}
+                }
+            }
+        }
+        other.prepareAsync()
+    } catch (e: Exception) {}
+}
+
+private fun monitor() {
+    val xf = xfMs()
+    if (xf <= 0 || fading || idx < 0 || !nextReady || !playing()) return
+    val d = mp.duration
+    val p = mp.currentPosition
+    if (d <= 0) return
+    val len = minOf(xf, d / 3)
+    val remain = d - p
+    if (remain <= len) startFade(maxOf(remain, 600))
+}
+
+private fun startFade(dur: Int) {
+    unlinkNext()
+    val newP = other
+    val old = mp
+    try {
+        newP.setVolume(0f, 0f)
+        newP.start()
+    } catch (e: Exception) {
+        return
+    }
+    fading = true
+    mp = newP
+    other = old
+    idx = nextIdx
+    nextReady = false
+    fadeStart = SystemClock.uptimeMillis()
+    fadeDur = dur
+    changed()
+    hand.post(fadeStep)
+}
+
+private fun finishFade() {
+    hand.removeCallbacks(fadeStep)
+    fading = false
+    try { other.reset() } catch (e: Exception) {}
+    try { mp.setVolume(1f, 1f) } catch (e: Exception) {}
+    try { other.setVolume(1f, 1f) } catch (e: Exception) {}
+    prepareNext()
+}
+
+private fun cancelFade() {
+    hand.removeCallbacks(fadeStep)
+    if (fading) {
         fading = false
         try { other.reset() } catch (e: Exception) {}
-        try { mp.setVolume(1f, 1f) } catch (e: Exception) {}
-        try { other.setVolume(1f, 1f) } catch (e: Exception) {}
+    }
+    try { mp.setVolume(1f, 1f) } catch (e: Exception) {}
+    try { other.setVolume(1f, 1f) } catch (e: Exception) {}
+}
+
+private fun onComplete(p: MediaPlayer) {
+    if (p !== mp || fading) return
+    if (gaplessSet && nextReady) {
+        val old = mp
+        mp = other
+        other = old
+        idx = nextIdx
+        gaplessSet = false
+        nextReady = false
+        try { old.reset() } catch (e: Exception) {}
+        changed()
         prepareNext()
+    } else {
+        next()
     }
+}
 
-    private fun cancelFade() {
-        hand.removeCallbacks(fadeStep)
-        if (fading) {
-            fading = false
-            try { other.reset() } catch (e: Exception) {}
-        }
-        try { mp.setVolume(1f, 1f) } catch (e: Exception) {}
-        try { other.setVolume(1f, 1f) } catch (e: Exception) {}
+fun pauseAll() {
+    try { mp.pause() } catch (e: Exception) {}
+    if (fading) {
+        try { other.pause() } catch (e: Exception) {}
     }
-
-    private fun onComplete(p: MediaPlayer) {
-        if (p !== mp || fading) return
-        if (gaplessSet && nextReady) {
-            val old = mp
-            mp = other
-            other = old
-            idx = nextIdx
-            gaplessSet = false
-            nextReady = false
-            try { old.reset() } catch (e: Exception) {}
-            changed()
-            prepareNext()
-        } else {
-            next()
-        }
-    }
-
-    fun pauseAll() {
-        try { mp.pause() } catch (e: Exception) {}
-        if (fading) {
-            try { other.pause() } catch (e: Exception) {}
-        }
-    }
-
-    fun play(i: Int) {
-        val a = app ?: return
+}
         if (i !in uris.indices) return
         cancelFade()
         prepToken++
@@ -1364,143 +1359,13 @@ class MainActivity : Activity() {
             intArrayOf(0x00000000, 0xCC000000.toInt())
         )
         layer.addView(shade, FrameLayout.LayoutParams(MATCH, MATCH))
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.gravity = Gravity.CENTER_HORIZONTAL
-        val t1 = tv("Bass Player", 30, Color.WHITE, true)
-        val t2 = tv("Created by RAJU", 17, skin.accent, true)
-        t1.alpha = 0f
-        t2.alpha = 0f
-        t1.translationY = dp(40).toFloat()
-        t2.translationY = dp(40).toFloat()
-        box.addView(t1)
-        box.addView(t2)
-        val bp = FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM)
-        bp.bottomMargin = dp(70)
-        layer.addView(box, bp)
         root.addView(layer, FrameLayout.LayoutParams(MATCH, MATCH))
         img.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(1600).start()
-        t1.animate().alpha(1f).translationY(0f).setStartDelay(700).setDuration(700).start()
-        t2.animate().alpha(1f).translationY(0f).setStartDelay(1000).setDuration(700).start()
         h.postDelayed({
             layer.animate().alpha(0f).setDuration(600).withEndAction { root.removeView(layer) }.start()
-        }, 3200)
+        }, 2600)
     }
-
-    private fun buildUi() {
-        window.statusBarColor = skin.bg
-        window.navigationBarColor = skin.bg
-        window.decorView.systemUiVisibility = if (skin.light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
-        root = FrameLayout(this)
-        root.setBackgroundColor(skin.bg)
-        val col = LinearLayout(this)
-        col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(14), dp(12), dp(14), dp(8))
-
-        val head = LinearLayout(this)
-        head.orientation = LinearLayout.VERTICAL
-        head.setPadding(dp(4), dp(6), 0, dp(10))
-        head.addView(tv("Bass Player", 24, skin.text, true))
-        head.addView(tv("Created by RAJU", 13, skin.accent, false))
-        col.addView(head)
-
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.VERTICAL
-        card.background = rect(skin.card, 22)
-        card.setPadding(dp(16), dp(16), dp(16), dp(12))
-
-        val top = LinearLayout(this)
-        top.gravity = Gravity.CENTER_VERTICAL
-        disc = tv("♪", 26, skin.bg, true)
-        disc.gravity = Gravity.CENTER
-        disc.background = oval(skin.accent)
-        artIdx = -2
-        top.addView(disc, LinearLayout.LayoutParams(dp(64), dp(64)))
-        val sp = ObjectAnimator.ofFloat(disc, "rotation", 0f, 360f)
-        sp.setDuration(7000)
-        sp.repeatCount = ValueAnimator.INFINITE
-        sp.interpolator = LinearInterpolator()
-        spin = sp
-        val info = LinearLayout(this)
-        info.orientation = LinearLayout.VERTICAL
-        info.setPadding(dp(14), 0, 0, 0)
-        title = tv("", 16, skin.text, true)
-        title.maxLines = 2
-        title.ellipsize = TextUtils.TruncateAt.END
-        sub = tv("", 12, skin.sub, false)
-        info.addView(title)
-        info.addView(sub)
-        top.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
-        card.addView(top)
-
-        vizView = VizView(this)
-        vizView.setStyle(Engine.prefs.getInt("viz", 1), skin.accent)
-        vizView.setOnClickListener {
-            val m = (Engine.prefs.getInt("viz", 1) + 1) % vizNames.size
-            Engine.prefs.edit().putInt("viz", m).apply()
-            vizView.setStyle(m, skin.accent)
-            Toast.makeText(this, "Visualizer: " + vizNames[m], Toast.LENGTH_SHORT).show()
-            if (m == 0) stopViz() else startViz()
-        }
-        card.addView(vizView, lp(MATCH, dp(56), 10, 0))
-
-        seek = SeekBar(this)
-        tint(seek)
-        onSeek(seek) { p, u -> if (u && Engine.idx >= 0) { try { Engine.mp.seekTo(p) } catch (e: Exception) {} } }
-        card.addView(seek, lp(MATCH, WRAP, 6, 0))
-
-        val times = LinearLayout(this)
-        tCur = tv("0:00", 12, skin.sub, false)
-        tDur = tv("0:00", 12, skin.sub, false)
-        times.addView(tCur, LinearLayout.LayoutParams(0, WRAP, 1f))
-        times.addView(tDur)
-        card.addView(times)
-
-        val ctr = LinearLayout(this)
-        ctr.gravity = Gravity.CENTER
-        ctr.setPadding(0, dp(8), 0, 0)
-        ctr.addView(roundBtn("⏮\uFE0E", 52, skin.bg, skin.text) { Engine.prev() })
-        playBtn = roundBtn("▶\uFE0E", 68, skin.accent, skin.bg) {
-            if (Engine.idx < 0) show(0) else Engine.toggle()
-        }
-        ctr.addView(playBtn)
-        ctr.addView(roundBtn("⏭\uFE0E", 52, skin.bg, skin.text) { Engine.next() })
-        card.addView(ctr)
-        col.addView(card)
-
-        content = FrameLayout(this)
-        col.addView(content, lp(MATCH, 0, 10, 0).also { it.weight = 1f })
-
-        val bar = LinearLayout(this)
-        bar.background = rect(skin.card, 20)
-        bar.setPadding(dp(4), dp(4), dp(4), dp(4))
-        tabViews.clear()
-        val labels = listOf("Songs", "Folders", "Lists", "EQ", "Lyrics", "Skin")
-        labels.forEachIndexed { i, l ->
-            val t = tv(l, 10, skin.sub, false)
-            t.gravity = Gravity.CENTER
-            t.setPadding(0, dp(12), 0, dp(12))
-            pressable(t) {
-                if (i == 1) openFolder = null
-                if (i == 2) openList = null
-                show(i)
-            }
-            tabViews.add(t)
-            bar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
-        }
-        col.addView(bar, lp(MATCH, WRAP, 10, 0))
-
-        root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
-        setContentView(root)
-        show(curTab)
-
-        if (!splashDone) {
-            splashDone = true
-            showPhotoSplash()
-        }
-    }
-
-    private fun show(tab: Int) {
+        private fun show(tab: Int) {
         curTab = tab
         songTexts.clear()
         songIdx.clear()
@@ -1704,8 +1569,7 @@ class MainActivity : Activity() {
             }
             .show()
     }
-
-    private fun newPlaylist(addIdx: Int) {
+        private fun newPlaylist(addIdx: Int) {
         val et = EditText(this)
         et.hint = "Playlist name"
         et.setSingleLine()
@@ -1924,8 +1788,7 @@ class MainActivity : Activity() {
         lyricScroll = s
         return s
     }
-
-    private fun pickLyrics() {
+        private fun pickLyrics() {
         if (Engine.idx < 0) {
             Toast.makeText(this, "Play a song first", Toast.LENGTH_SHORT).show()
             return
@@ -2098,106 +1961,131 @@ class MainActivity : Activity() {
         xs.max = 12
         xs.progress = Engine.prefs.getInt("xf", 0)
         onSeek(xs) { p, u ->
-            xv.text = xfLabel(p)
-            if (u) Engine.setCrossfade(p)
-        }
-        pb.addView(xhead, lp(MATCH, WRAP, 10, 0))
-        pb.addView(xs)
-        pb.addView(
-            tv("Gapless playback is always on. Crossfade blends the end of a song into the next one.", 12, skin.sub, false),
-            lp(MATCH, WRAP, 6, 0)
-        )
-        c.addView(pb, lp(MATCH, WRAP, 0, 10))
-
-        val fxc = cardBox()
-        fxc.addView(tv("Effects", 16, skin.text, true))
-        fx(fxc, "Bass boost", 1000, Engine.prefs.getInt("bb", 250)) { Engine.setBass(it) }
-        fx(fxc, "Stereo enhance (3D)", 1000, Engine.prefs.getInt("vz", 0)) { Engine.setSurround(it) }
-        fx(fxc, "Loudness", 1000, Engine.prefs.getInt("le", 0)) { Engine.setLoud(it) }
-        fxc.addView(tv("Stereo enhance works best with headphones.", 12, skin.sub, false), lp(MATCH, WRAP, 8, 0))
-        c.addView(fxc)
-        return scroll(c)
-    }
-
-    private fun fx(parent: LinearLayout, label: String, max: Int, init: Int, f: (Int) -> Unit): SeekBar {
-        val head = LinearLayout(this)
-        val v = tv("${init * 100 / max}%", 12, skin.sub, false)
-        head.addView(tv(label, 14, skin.text, false), LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(v)
-        val s = SeekBar(this)
-        tint(s)
-        s.max = max
-        s.progress = init
-        onSeek(s) { p, u ->
-            v.text = "${p * 100 / max}%"
-            if (u) f(p)
-        }
-        parent.addView(head, lp(MATCH, WRAP, 10, 0))
-        parent.addView(s)
-        return s
-    }
-
-    private fun skinView(): View {
-        val c = column()
-        c.addView(
-            tv("Tip: tap the visualizer in the player to change its style.", 12, skin.sub, false),
-            lp(MATCH, WRAP, 0, 10)
-        )
-        skins.forEachIndexed { i, s ->
-            val row = LinearLayout(this)
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.background = rect(skin.card, 16)
-            row.setPadding(dp(14), dp(14), dp(14), dp(14))
-            val dot = View(this)
-            dot.background = oval(s.accent)
-            row.addView(dot, LinearLayout.LayoutParams(dp(26), dp(26)))
-            val nm = tv(s.name, 15, skin.text, s === skin)
-            nm.setPadding(dp(14), 0, 0, 0)
-            row.addView(nm, LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(tv(if (s === skin) "✓" else "", 18, skin.accent, true))
-            pressable(row) {
-                Engine.prefs.edit().putInt("skin", i).apply()
-                skin = s
-                buildUi()
-                root.alpha = 0f
-                root.animate().alpha(1f).setDuration(350).start()
-                sync()
-            }
-            c.addView(row, lp(MATCH, WRAP, 0, 8))
-        }
-        return scroll(c)
-    }
-
-    private fun updateArt() {
-        val i = Engine.idx
-        if (i == artIdx) return
-        artIdx = i
-        disc.text = "♪"
-        disc.background = oval(skin.accent)
-        if (i !in Engine.uris.indices) return
-        val u = Engine.uris[i]
-        Thread {
-            var bmp: Bitmap? = null
-            try {
-                val r = MediaMetadataRetriever()
-                r.setDataSource(this, u)
-                val data = r.embeddedPicture
-                r.release()
-                if (data != null) {
-                    val o = BitmapFactory.Options()
-                    o.inJustDecodeBounds = true
-                    BitmapFactory.decodeByteArray(data, 0, data.size, o)
-                    var s = 1
-                    while (o.outWidth / (s * 2) >= 300) s *= 2
-                    val o2 = BitmapFactory.Options()
-                    o2.inSampleSize = s
-                    bmp = BitmapFactory.decodeByteArray(data, 0, data.size, o2)
+                                    disc.background = BitmapDrawable(resources, b)
+                        disc.text = ""
+                    }
                 }
-            } catch (e: Exception) {}
-            val b = bmp
-            if (b != null) {
-                runOnUiThread {
-                    if (artIdx == i) {
+            }
+        }.start()
+    }
+
+    private fun sync() {
+        if (!::title.isInitialized) return
+        val i = Engine.idx
+        title.text = if (i in Engine.names.indices) Engine.names[i] else "Choose a song"
+        artist.text = if (i in Engine.folders.indices) Engine.folders[i] else "RAJU Music Player"
+        play.text = if (Engine.playing()) "Ⅱ" else "▶"
+        val duration = Engine.mp?.duration ?: 0
+        val position = Engine.mp?.currentPosition ?: 0
+        seek.max = duration.coerceAtLeast(1)
+        seek.progress = position.coerceIn(0, duration.coerceAtLeast(1))
+        elapsed.text = time(position)
+        total.text = time(duration)
+        updateArt()
+    }
+
+    private fun tick() {
+        if (!::seek.isInitialized) return
+        val duration = Engine.mp?.duration ?: 0
+        val position = Engine.mp?.currentPosition ?: 0
+        seek.max = duration.coerceAtLeast(1)
+        seek.progress = position.coerceIn(0, duration.coerceAtLeast(1))
+        elapsed.text = time(position)
+        total.text = time(duration)
+        if (Engine.playing()) {
+            disc.rotation = (disc.rotation + 1.2f) % 360f
+            visualizer.invalidate()
+        }
+        hand.postDelayed({ tick() }, 500)
+    }
+
+    private fun requestPermissions() {
+        val permissions = if (Build.VERSION.SDK_INT >= 33) {
+            arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val missing = permissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            scan()
+        } else {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 100)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 100 && grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        ) {
+            scan()
+        } else if (requestCode == 100) {
+            Toast.makeText(this, "Audio permission is needed to show your songs", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun scan() {
+        Thread {
+            Engine.scanAll(this)
+            runOnUiThread {
+                sync()
+                if (tab == 0) show(0)
+                Toast.makeText(this, "${Engine.names.size} songs found", Toast.LENGTH_SHORT).show()
+            }
+        }.start()
+    }
+
+    private fun pickFolder() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        startActivityForResult(i, 3)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != Activity.RESULT_OK || data?.data == null) return
+        val uri = data.data!!
+        when (requestCode) {
+            2 -> {
+                try {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (e: Exception) {}
+                val text = readUri(uri)
+                if (text.isNotBlank() && Engine.idx >= 0) {
+                    Engine.setLyric(Engine.idx, text)
+                    renderLyrics()
+                    Toast.makeText(this, "Lyrics imported", Toast.LENGTH_SHORT).show()
+                }
+            }
+            3 -> {
+                try {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (e: Exception) {}
+                Toast.makeText(this, "Folder selected", Toast.LENGTH_SHORT).show()
+                scan()
+            }
+        }
+    }
+
+    override fun onBackPressed() {
+        if (tab != -1) {
+            show(-1)
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        hand.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+}
                         val d = RoundedBitmapDrawableFactory.create(resources, b)
                         d.isCircular = true
                         disc.text = ""
