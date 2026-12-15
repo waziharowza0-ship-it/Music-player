@@ -1,8 +1,6 @@
 package com.raju.bassplayer
 
 import android.Manifest
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -20,7 +18,6 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.LinearInterpolator
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,17 +46,20 @@ class MainActivity : ComponentActivity() {
     private var folder: String? = null
     private var showingNowPlaying = false
     private var displayedUri: String? = null
-    private var discAnimator: ObjectAnimator? = null
 
-    private var miniDisc: ImageView? = null
+    private var largeDeck: DeckAnimationView? = null
+    private var miniDeck: DeckAnimationView? = null
     private var miniDiscContainer: FrameLayout? = null
-    private var miniStyleBadge: TextView? = null
-    private var miniDiscAnimator: ValueAnimator? = null
     private var miniDisplayedUri: String? = null
     private var miniAnimationStyle = 0
 
-    private val miniStyles = listOf("Vinyl Disc", "CD Disc", "Cassette", "Reel Tape", "Neon Disc")
-    private val miniStyleSymbols = listOf("◉", "💿", "▣", "🎞", "✧")
+    private val miniStyles = listOf(
+        "Vinyl Disc",
+        "CD Disc",
+        "Cassette",
+        "Reel Tape",
+        "Neon Disc"
+    )
 
     private var detailSeek: SeekBar? = null
     private var timeCurrent: TextView? = null
@@ -141,7 +141,10 @@ class MainActivity : ComponentActivity() {
         skin = SKINS[
             prefs.getInt("skin", 0).coerceIn(0, SKINS.size - 1)
         ]
-        miniAnimationStyle = prefs.getInt("mini_animation_style", 0).coerceIn(0, 4)
+
+        miniAnimationStyle = prefs.getInt(
+            "mini_animation_style", 0
+        ).coerceIn(0, 4)
 
         buildUi()
         Engine.addListener(listener)
@@ -153,11 +156,14 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         Engine.removeListener(listener)
         ui.removeCallbacksAndMessages(null)
-        stopDisc()
-        miniDiscAnimator?.cancel()
-        miniDiscAnimator = null
+
+        largeDeck?.setPlaying(false)
+        miniDeck?.setPlaying(false)
+
+        largeDeck = null
+        miniDeck = null
         miniDiscContainer = null
-        miniStyleBadge = null
+
         super.onDestroy()
     }
 
@@ -165,11 +171,9 @@ class MainActivity : ComponentActivity() {
     override fun onBackPressed() {
         if (showingNowPlaying) {
             closeNowPlaying()
-        } else if (folder != null) {
-            folder = null
-            showTab(1)
         } else {
-            super.onBackPressed()
+            folder = null
+            showTab(0)
         }
     }
 
@@ -217,7 +221,9 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(14), dp(16), dp(14), dp(12))
         }
 
-        root.addView(label("Bass Player", 23f, skin.text, true))
+        root.addView(
+            label("RAJU MUSIC PLAYER", 23f, skin.text, true)
+        )
 
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -243,6 +249,7 @@ class MainActivity : ComponentActivity() {
         root.addView(tabs, lp(MATCH, WRAP, 12))
 
         content = FrameLayout(this)
+
         root.addView(
             content,
             LinearLayout.LayoutParams(MATCH, 0, 1f)
@@ -263,60 +270,45 @@ class MainActivity : ComponentActivity() {
         }
 
         miniDiscContainer = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(76), dp(76)).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                dp(76), dp(76)
+            ).apply {
                 rightMargin = dp(10)
             }
         }
 
-        miniDisc = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(skin.card)
-                setStroke(dp(3), skin.accent)
-            }
-            clipToOutline = true
-            contentDescription = "Now playing album artwork"
-            setImageResource(android.R.drawable.ic_media_play)
+        miniDeck = DeckAnimationView(this).apply {
+            setStyle(miniAnimationStyle)
+            setPlaying(Engine.isPlaying)
         }
 
         miniDiscContainer?.addView(
-            miniDisc,
-            FrameLayout.LayoutParams(MATCH, MATCH)
-        )
-
-        miniStyleBadge = label(
-            miniStyleSymbols[miniAnimationStyle],
-            24f,
-            skin.accent,
-            true
-        ).apply {
-            gravity = Gravity.CENTER
-            setShadowLayer(dp(3).toFloat(), 0f, 0f, 0xFF000000.toInt())
-            isClickable = false
-        }
-
-        miniDiscContainer?.addView(
-            miniStyleBadge,
+            miniDeck,
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
 
         card.addView(miniDiscContainer)
-        applyMiniDiscStyle()
 
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        card.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
+        card.addView(
+            info,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
 
-        nowTitle = label("Choose a song", 14f, skin.text, true).apply {
+        nowTitle = label(
+            "Choose a song", 14f, skin.text, true
+        ).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
-        nowArtist = label("Bass Player", 11f, skin.sub).apply {
+        nowArtist = label(
+            "RAJU Music Player", 11f, skin.sub
+        ).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -372,19 +364,18 @@ class MainActivity : ComponentActivity() {
 
         info.addView(controls)
 
-        miniDiscAnimator?.cancel()
-        miniDiscAnimator = null
         return card
     }
-
-    private fun showTab(index: Int) {
+        private fun showTab(index: Int) {
         tab = index
         if (index != 1) folder = null
 
         showingNowPlaying = false
         displayedUri = null
         detailSeek = null
-        stopDisc()
+
+        largeDeck?.setPlaying(false)
+        largeDeck = null
 
         content.removeAllViews()
 
@@ -459,7 +450,7 @@ class MainActivity : ComponentActivity() {
                     lp(MATCH, WRAP, 0, 8)
                 )
             }
-                    } else {
+        } else {
             col.addView(
                 button("← Back to folders") {
                     folder = null
@@ -499,8 +490,12 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
         }
 
-        info.addView(label(track.title, 14f, skin.text, true))
-        info.addView(label(track.artist, 12f, skin.sub))
+        info.addView(
+            label(track.title, 14f, skin.text, true)
+        )
+        info.addView(
+            label(track.artist, 12f, skin.sub)
+        )
 
         row.addView(
             info,
@@ -545,7 +540,9 @@ class MainActivity : ComponentActivity() {
     private fun equalizerView(): View {
         val col = column()
 
-        col.addView(label("Audio Effects", 22f, skin.text, true))
+        col.addView(
+            label("Audio Effects", 22f, skin.text, true)
+        )
 
         col.addView(
             label("Bass Boost", 18f, skin.text, true),
@@ -648,7 +645,10 @@ class MainActivity : ComponentActivity() {
             }
         )
 
-        col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
+        col.addView(
+            virtualizerBar,
+            lp(MATCH, WRAP, 0, 14)
+        )
 
         col.addView(
             label("Equalizer", 22f, skin.text, true)
@@ -693,7 +693,6 @@ class MainActivity : ComponentActivity() {
         val presetNames = Engine.eqPresetNames()
 
         presetNames.forEachIndexed { index, name ->
-
             val custom = name.startsWith("★ ")
             val cleanName = if (custom) {
                 name.removePrefix("★ ")
@@ -729,28 +728,13 @@ class MainActivity : ComponentActivity() {
                     button("✕") {
                         AlertDialog.Builder(this)
                             .setTitle("Delete preset?")
-                            .setMessage("Delete \"$cleanName\"?")
+                            .setMessage(cleanName)
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Delete") { _, _ ->
-                                val deleted =
-                                    Engine.deleteEqPreset(cleanName)
-
-                                Toast.makeText(
-                                    this,
-                                    if (deleted) "Preset deleted"
-                                    else "Delete failed",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-
+                                Engine.deleteEqPreset(cleanName)
                                 showTab(3)
                             }
                             .show()
-                    },
-                    LinearLayout.LayoutParams(
-                        dp(58),
-                        WRAP
-                    ).apply {
-                        leftMargin = dp(6)
                     }
                 )
             }
@@ -759,29 +743,30 @@ class MainActivity : ComponentActivity() {
         }
 
         col.addView(
-            label("10 Band Equalizer", 18f, skin.text, true),
-            lp(MATCH, WRAP, 12, 8)
+            label("10-Band Equalizer", 20f, skin.text, true),
+            lp(MATCH, WRAP, 16, 8)
         )
 
         val range = Engine.eqRange()
 
         for (i in 0 until Engine.eqBands()) {
-            col.addView(
-                label(
-                    "${Engine.eqHz(i)} Hz",
-                    13f,
-                    skin.text,
-                    true
-                )
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            row.addView(
+                label("${Engine.eqHz(i)} Hz", 12f, skin.sub),
+                LinearLayout.LayoutParams(dp(65), WRAP)
             )
 
-            val bar = SeekBar(this).apply {
-                max = (range[1] - range[0]).coerceAtLeast(1)
+            val seek = SeekBar(this).apply {
+                max = range[1] - range[0]
                 progress = (Engine.eqLevel(i) - range[0])
                     .coerceIn(0, max)
             }
 
-            bar.setOnSeekBarChangeListener(
+            seek.setOnSeekBarChangeListener(
                 object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(
                         seekBar: SeekBar?,
@@ -798,109 +783,96 @@ class MainActivity : ComponentActivity() {
                 }
             )
 
-            col.addView(bar)
+            row.addView(
+                seek,
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+
+            col.addView(row, lp(MATCH, WRAP, 0, 5))
         }
 
         col.addView(
-            button("Reset Equalizer") {
+            button("RESET EQ") {
                 Engine.resetEq()
                 showTab(3)
             },
-            lp(MATCH, WRAP, 12)
+            lp(MATCH, WRAP, 12, 10)
         )
 
         return scroll(col)
     }
-
-    // SAVE CUSTOM EQ PRESET
-
-    private fun showSavePresetDialog() {
+        private fun showSavePresetDialog() {
         val input = EditText(this).apply {
-            hint = "Enter preset name"
+            hint = "Preset name"
             inputType = InputType.TYPE_CLASS_TEXT
-            setSingleLine(true)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(
-                input,
-                LinearLayout.LayoutParams(MATCH, WRAP)
-            )
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Save Equalizer Preset")
-            .setMessage("Give your EQ setting a name.")
-            .setView(container)
+            .setTitle("Save EQ Preset")
+            .setView(input)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
                 val name = input.text.toString().trim()
-
-                if (name.isEmpty()) {
-                    Toast.makeText(
-                        this,
-                        "Please enter a preset name",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
+                if (name.isNotEmpty()) {
                     val saved = Engine.saveEqPreset(name)
-
                     Toast.makeText(
                         this,
-                        if (saved) "Preset saved successfully"
+                        if (saved) "Preset saved"
                         else "Invalid preset name",
                         Toast.LENGTH_SHORT
                     ).show()
-
                     showTab(3)
                 }
             }
             .show()
     }
 
+    // THEME AND DECK STYLE
+
     private fun themeView(): View {
         val col = column()
 
         col.addView(
-            label("Mini Player Animation", 20f, skin.text, true),
-            lp(MATCH, WRAP, 0, 8)
+            label("Appearance", 22f, skin.text, true),
+            lp(MATCH, WRAP, 0, 12)
         )
 
         col.addView(
-            button("🎞  Change Animation: ${miniStyles[miniAnimationStyle]}") {
-                AlertDialog.Builder(this)
-                    .setTitle("Choose Mini Player Animation")
-                    .setSingleChoiceItems(
-                        miniStyles.toTypedArray(),
-                        miniAnimationStyle
-                    ) { dialog, which ->
-                        miniAnimationStyle = which.coerceIn(0, 4)
-                        prefs.edit()
-                            .putInt("mini_animation_style", miniAnimationStyle)
-                            .apply()
-                        applyMiniDiscStyle()
-                        dialog.dismiss()
-                        showTab(4)
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            },
-            lp(MATCH, WRAP, 0, 14)
+            label("Choose your player theme", 14f, skin.sub),
+            lp(MATCH, WRAP, 0, 8)
         )
 
         SKINS.forEachIndexed { index, item ->
             col.addView(
-                button(
-                    if (skin.name == item.name)
-                        "✓  ${item.name}"
-                    else item.name
-                ) {
-                    prefs.edit().putInt("skin", index).apply()
+                button(item.name) {
                     skin = item
+                    prefs.edit().putInt("skin", index).apply()
                     buildUi()
+                    showTab(4)
+                },
+                lp(MATCH, WRAP, 0, 8)
+            )
+        }
+
+        col.addView(
+            label("Disc / Deck Animation", 20f, skin.text, true),
+            lp(MATCH, WRAP, 18, 10)
+        )
+
+        miniStyles.forEachIndexed { index, name ->
+            col.addView(
+                button(
+                    if (miniAnimationStyle == index)
+                        "✓  $name"
+                    else
+                        name
+                ) {
+                    miniAnimationStyle = index
+                    prefs.edit()
+                        .putInt("mini_animation_style", index)
+                        .apply()
+
+                    applyMiniDiscStyle()
                     showTab(4)
                 },
                 lp(MATCH, WRAP, 0, 8)
@@ -910,129 +882,135 @@ class MainActivity : ComponentActivity() {
         return scroll(col)
     }
 
-    private fun artwork(track: Track): Bitmap? {
-        val retriever = MediaMetadataRetriever()
+    private fun applyMiniDiscStyle() {
+        miniDeck?.setStyle(miniAnimationStyle)
+        largeDeck?.setStyle(miniAnimationStyle)
+    }
 
+    // NOW PLAYING ARTWORK
+
+    private fun artwork(track: Track): Bitmap? {
         return try {
-            retriever.setDataSource(this, track.uri)
+            val retriever = MediaMetadataRetriever()
+            retriever.setDataSource(
+                this,
+                track.uri
+            )
             val bytes = retriever.embeddedPicture
+            retriever.release()
 
             if (bytes != null) {
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            } else null
+                BitmapFactory.decodeByteArray(
+                    bytes, 0, bytes.size
+                )
+            } else {
+                null
+            }
         } catch (_: Exception) {
             null
-        } finally {
-            try {
-                retriever.release()
-            } catch (_: Exception) {
-            }
         }
     }
-        private fun openNowPlaying() {
-        if (Engine.currentTrack() == null) {
-            Toast.makeText(
-                this,
-                "Choose a song first",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
+
+    private fun openNowPlaying() {
+        val track = Engine.currentTrack() ?: return
 
         showingNowPlaying = true
-        displayedUri = Engine.currentTrack()?.uri?.toString()
+        displayedUri = track.uri.toString()
+        detailSeek = null
 
-        stopDisc()
         content.removeAllViews()
 
+        val view = nowPlayingView(track)
+
         content.addView(
-            nowPlayingView(),
+            view,
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
 
+        syncDiscAnimation()
         refresh()
     }
 
-    private fun nowPlayingView(): View {
-        val track = Engine.currentTrack()
-
-        val outer = LinearLayout(this).apply {
+    private fun nowPlayingView(track: Track): View {
+        val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(10), dp(10), dp(10), dp(12))
         }
 
-        outer.addView(
-            button("‹  BACK TO LIBRARY") {
+        col.addView(
+            button("←  BACK TO HOME") {
                 closeNowPlaying()
             },
-            lp(MATCH, WRAP, 0, 8)
+            lp(MATCH, WRAP, 0, 10)
         )
 
-        outer.addView(
-            label("NOW PLAYING", 12f, skin.sub, true),
-            lp(MATCH, WRAP, 0, 8)
-        )
-
-        val disc = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(skin.card)
-                setStroke(dp(5), skin.accent)
-            }
-            clipToOutline = true
-
-            val bitmap = track?.let { artwork(it) }
-
-            if (bitmap != null) {
-                setImageBitmap(bitmap)
-            } else {
-                setImageResource(android.R.drawable.ic_media_play)
-            }
+        detailTitle = label(
+            track.title, 20f, skin.text, true
+        ).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
         }
 
-        val side = (resources.displayMetrics.widthPixels - dp(100))
-            .coerceAtMost(dp(270))
+        detailArtist = label(
+            track.artist, 14f, skin.sub
+        ).apply {
+            gravity = Gravity.CENTER
+        }
 
-        outer.addView(
-            disc,
-            LinearLayout.LayoutParams(side, side).apply {
-                topMargin = dp(12)
+        col.addView(detailTitle, lp(MATCH, WRAP, 8, 4))
+        col.addView(detailArtist, lp(MATCH, WRAP, 0, 8))
+
+        largeDeck = DeckAnimationView(this).apply {
+            setStyle(miniAnimationStyle)
+            setPlaying(Engine.isPlaying)
+        }
+
+        col.addView(
+            largeDeck,
+            LinearLayout.LayoutParams(
+                dp(270), dp(270)
+            ).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(8)
                 bottomMargin = dp(12)
             }
         )
 
-        discAnimator = ObjectAnimator.ofFloat(
-            disc,
-            View.ROTATION,
-            0f,
-            360f
-        ).apply {
-            duration = 12000L
-            repeatCount = ObjectAnimator.INFINITE
-            interpolator = LinearInterpolator()
+        detailSeek = SeekBar(this).apply {
+            max = Engine.duration().coerceAtLeast(1)
+            progress = Engine.position().coerceIn(0, max)
         }
 
-        detailTitle = label(
-            track?.title ?: "Unknown",
-            20f,
-            skin.text,
-            true
-        ).apply {
-            gravity = Gravity.CENTER
-        }
+        detailSeek?.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) {
+                        timeCurrent?.text = formatTime(progress)
+                    }
+                }
 
-        detailArtist = label(
-            track?.artist ?: "",
-            14f,
-            skin.sub
-        ).apply {
-            gravity = Gravity.CENTER
-        }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                    dragging = true
+                }
 
-        outer.addView(detailTitle!!)
-        outer.addView(detailArtist!!, lp(MATCH, WRAP, 4, 8))
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    dragging = false
+                    seekBar?.let {
+                        Engine.seekTo(it.progress)
+                    }
+                }
+            }
+        )
+
+        col.addView(
+            detailSeek,
+            lp(MATCH, WRAP, 4, 0)
+        )
 
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1040,95 +1018,18 @@ class MainActivity : ComponentActivity() {
         }
 
         timeCurrent = label("0:00", 12f, skin.sub)
-        timeTotal = label("0:00", 12f, skin.sub)
+        timeTotal = label(
+            formatTime(Engine.duration()), 12f, skin.sub
+        )
 
         times.addView(
             timeCurrent,
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
 
-        times.addView(
-            timeTotal,
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                gravity = Gravity.END
-            }
-        )
+        times.addView(timeTotal)
 
-        outer.addView(times)
-
-        val trackHeight = dp(3)
-
-        val seekBackground = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(3).toFloat()
-            setColor(0xFF555555.toInt())
-            setSize(1, trackHeight)
-        }
-
-        val seekProgress = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(3).toFloat()
-            setColor(skin.accent)
-            setSize(1, trackHeight)
-        }
-
-        val seekLayers = LayerDrawable(
-            arrayOf(
-                seekBackground,
-                ClipDrawable(
-                    seekProgress,
-                    Gravity.START,
-                    ClipDrawable.HORIZONTAL
-                )
-            )
-        ).apply {
-            setId(0, android.R.id.background)
-            setId(1, android.R.id.progress)
-        }
-
-        val seekThumb = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(skin.accent)
-            setSize(dp(12), dp(12))
-        }
-
-        val seek = SeekBar(this).apply {
-            max = Engine.duration().coerceAtLeast(1)
-            progress = Engine.position().coerceIn(0, max)
-            progressDrawable = seekLayers
-            thumb = seekThumb
-            splitTrack = false
-            minHeight = dp(24)
-            maxHeight = dp(24)
-            setPadding(dp(2), 0, dp(2), 0)
-        }
-
-        detailSeek = seek
-
-        seek.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    bar: SeekBar?,
-                    value: Int,
-                    fromUser: Boolean
-                ) {
-                    if (fromUser) {
-                        timeCurrent?.text = formatTime(value)
-                    }
-                }
-
-                override fun onStartTrackingTouch(bar: SeekBar?) {
-                    dragging = true
-                }
-
-                override fun onStopTrackingTouch(bar: SeekBar?) {
-                    Engine.seekTo(bar?.progress ?: 0)
-                    dragging = false
-                }
-            }
-        )
-
-        outer.addView(seek, lp(MATCH, dp(30), 0, 8))
+        col.addView(times)
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -1138,55 +1039,63 @@ class MainActivity : ComponentActivity() {
             Engine.toggleShuffle()
         }
 
-        controls.addView(
-            detailShuffle!!,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-
-        controls.addView(
-            control("⏮", 27f) { Engine.prev() },
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-
-        detailPlay = control("▶", 32f) {
-            Engine.toggle()
-            refresh()
+        val previous = control("⏮", 28f) {
+            Engine.prev()
         }
 
-        controls.addView(
-            detailPlay!!,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
+        detailPlay = control(
+            if (Engine.isPlaying) "Ⅱ" else "▶",
+            36f
+        ) {
+            Engine.toggle()
+        }
 
-        controls.addView(
-            control("⏭", 27f) { Engine.next() },
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
+        val next = control("⏭", 28f) {
+            Engine.next()
+        }
 
         detailRepeat = control("↻", 22f) {
             Engine.cycleRepeat()
         }
 
-        controls.addView(
-            detailRepeat!!,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+        listOf(
+            detailShuffle,
+            previous,
+            detailPlay,
+            next,
+            detailRepeat
+        ).forEach {
+            controls.addView(
+                it,
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+        }
+
+        col.addView(
+            controls,
+            lp(MATCH, WRAP, 12, 4)
         )
 
-        outer.addView(controls)
-
-        detailFav = button("♡  Add to Favorites") {
+        detailFav = button(
+            if (Engine.isFav(track))
+                "♥  Added to Favorites"
+            else
+                "♡  Add to Favorites"
+        ) {
             Engine.currentTrack()?.let {
                 Engine.toggleFav(it)
             }
             refresh()
         }
 
-        outer.addView(detailFav!!, lp(MATCH, WRAP, 8))
+        col.addView(
+            detailFav,
+            lp(MATCH, WRAP, 8, 0)
+        )
 
-        return outer
+        return scroll(col)
     }
-
-    private fun formatTime(ms: Int): String {
+        private fun formatTime(ms: Int): String {
         val total = (ms / 1000).coerceAtLeast(0)
         val minutes = total / 60
         val seconds = total % 60
@@ -1199,104 +1108,14 @@ class MainActivity : ComponentActivity() {
         detailSeek = null
         timeCurrent = null
         timeTotal = null
-        stopDisc()
+        largeDeck = null
         showTab(tab)
     }
 
-    private fun stopDisc() {
-        discAnimator?.cancel()
-        discAnimator = null
-    }
-
     private fun syncDiscAnimation() {
-        val animator = discAnimator ?: return
-        if (!showingNowPlaying) return
-
-        if (Engine.isPlaying) {
-            if (!animator.isStarted) {
-                animator.start()
-            } else if (!animator.isRunning) {
-                animator.resume()
-            }
-        } else {
-            if (animator.isRunning) animator.pause()
-        }
-    }
-
-    // HOME DISC ROTATION CONTROL
-
-    private fun syncMiniDiscAnimation() {
-        val target = miniDiscContainer ?: return
-
-        if (Engine.isPlaying) {
-            if (miniDiscAnimator?.isRunning == true) return
-
-            miniDiscAnimator?.cancel()
-            val startRotation = target.rotation
-
-            miniDiscAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
-                duration = 12000L
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = LinearInterpolator()
-
-                addUpdateListener { animation ->
-                    val angle = animation.animatedValue as Float
-                    target.rotation = (startRotation + angle) % 360f
-                }
-
-                start()
-            }
-        } else {
-            miniDiscAnimator?.cancel()
-            miniDiscAnimator = null
-        }
-    }
-
-    private fun applyMiniDiscStyle() {
-        val image = miniDisc ?: return
-        val badge = miniStyleBadge ?: return
-
-        val stroke = when (miniAnimationStyle) {
-            0 -> 0xFFB0B0B0.toInt()
-            1 -> 0xFF55C8FF.toInt()
-            2 -> 0xFFFFB74D.toInt()
-            3 -> 0xFF66E0B8.toInt()
-            else -> 0xFFFF4FE1.toInt()
-        }
-
-        image.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-
-            setColor(
-                when (miniAnimationStyle) {
-                    2 -> 0xFF252525.toInt()
-                    3 -> 0xFF172B28.toInt()
-                    4 -> 0xFF24102D.toInt()
-                    else -> skin.card
-                }
-            )
-
-            setStroke(
-                dp(if (miniAnimationStyle == 4) 4 else 3),
-                stroke
-            )
-        }
-
-        badge.text = miniStyleSymbols[miniAnimationStyle]
-        badge.setTextColor(stroke)
-
-        badge.textSize =
-            if (miniAnimationStyle == 2 || miniAnimationStyle == 3) 28f
-            else 24f
-
-        badge.setShadowLayer(
-            dp(if (miniAnimationStyle == 4) 7 else 3).toFloat(),
-            0f,
-            0f,
-            stroke
-        )
-
-        badge.invalidate()
+        val playing = Engine.isPlaying
+        largeDeck?.setPlaying(playing)
+        miniDeck?.setPlaying(playing)
     }
 
     private val ticker = object : Runnable {
@@ -1317,7 +1136,6 @@ class MainActivity : ComponentActivity() {
             }
 
             syncDiscAnimation()
-            syncMiniDiscAnimation()
             refresh()
             ui.postDelayed(this, 400)
         }
@@ -1331,25 +1149,10 @@ class MainActivity : ComponentActivity() {
 
         if (currentUri != miniDisplayedUri) {
             miniDisplayedUri = currentUri
-            miniDiscAnimator?.cancel()
-            miniDiscAnimator = null
-            miniDiscContainer?.rotation = 0f
-
-            val bitmap = track?.let { artwork(it) }
-
-            if (bitmap != null) {
-                miniDisc?.setImageBitmap(bitmap)
-            } else {
-                miniDisc?.setImageResource(
-                    android.R.drawable.ic_media_play
-                )
-            }
-
-            applyMiniDiscStyle()
         }
 
         nowTitle.text = track?.title ?: "Choose a song"
-        nowArtist.text = track?.artist ?: "Bass Player"
+        nowArtist.text = track?.artist ?: "RAJU Music Player"
 
         bPlay.text = if (Engine.isPlaying) "Ⅱ" else "▶"
 
@@ -1366,7 +1169,11 @@ class MainActivity : ComponentActivity() {
         bFav.text = if (Engine.isFav(track)) "♥" else "♡"
 
         if (showingNowPlaying && currentUri != displayedUri) {
-            openNowPlaying()
+            if (track != null) {
+                openNowPlaying()
+            } else {
+                closeNowPlaying()
+            }
             return
         }
 
@@ -1392,6 +1199,11 @@ class MainActivity : ComponentActivity() {
         }
 
         syncDiscAnimation()
-        syncMiniDiscAnimation()
     }
-}
+
+    override fun onDestroy() {
+        ui.removeCallbacks(ticker)
+        largeDeck?.setPlaying(false)
+        miniDeck?.setPlaying(false)
+        super.onDestroy()
+    }
