@@ -1200,3 +1200,4 @@ class MainActivity : ComponentActivity() {
 
         syncDiscAnimation()
     }
+    }
