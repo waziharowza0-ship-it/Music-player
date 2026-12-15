@@ -1,4 +1,3 @@
-
 package com.raju.bassplayer
 
 import android.Manifest
@@ -50,6 +49,11 @@ class MainActivity : ComponentActivity() {
     private var showingNowPlaying = false
     private var displayedUri: String? = null
     private var discAnimator: ObjectAnimator? = null
+
+    private var miniDisc: ImageView? = null
+    private var miniDiscAnimator: ObjectAnimator? = null
+    private var miniDisplayedUri: String? = null
+
     private var detailSeek: SeekBar? = null
     private var timeCurrent: TextView? = null
     private var timeTotal: TextView? = null
@@ -142,6 +146,8 @@ class MainActivity : ComponentActivity() {
         Engine.removeListener(listener)
         ui.removeCallbacksAndMessages(null)
         stopDisc()
+        miniDiscAnimator?.cancel()
+        miniDiscAnimator = null
         super.onDestroy()
     }
 
@@ -236,48 +242,90 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 
+    // HOME MINI PLAYER WITH LARGE ROTATING DISC
+
     private fun buildPlayer(): View {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             background = rounded(skin.card, 18)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
 
-        nowTitle = label("Choose a song", 16f, skin.text, true)
-        nowArtist = label("Bass Player", 12f, skin.sub)
-
-        card.addView(nowTitle)
-        card.addView(nowArtist)
+        miniDisc = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(skin.card)
+                setStroke(dp(3), skin.accent)
+            }
+            clipToOutline = true
+            contentDescription = "Now playing album artwork"
+            setImageResource(android.R.drawable.ic_media_play)
+        }
 
         card.addView(
-            button("♫  OPEN NOW PLAYING") {
+            miniDisc,
+            LinearLayout.LayoutParams(dp(116), dp(116)).apply {
+                rightMargin = dp(10)
+            }
+        )
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        card.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
+
+        nowTitle = label("Choose a song", 14f, skin.text, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        nowArtist = label("Bass Player", 11f, skin.sub).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+
+        info.addView(nowTitle)
+        info.addView(nowArtist)
+
+        info.addView(
+            button("OPEN NOW PLAYING") {
                 openNowPlaying()
             },
-            lp(MATCH, WRAP, 10, 6)
+            lp(MATCH, WRAP, 6, 4)
         )
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
         }
 
-        bShuffle = control("⇄", 19f) {
+        bShuffle = control("⇄", 16f) {
             Engine.toggleShuffle()
         }
 
-        val prev = control("⏮") { Engine.prev() }
+        val prev = control("⏮", 18f) {
+            Engine.prev()
+        }
 
-        bPlay = control("▶", 27f) {
+        bPlay = control("▶", 22f) {
             Engine.toggle()
         }
 
-        val next = control("⏭") { Engine.next() }
+        val next = control("⏭", 18f) {
+            Engine.next()
+        }
 
-        bRepeat = control("↻", 19f) {
+        bRepeat = control("↻", 16f) {
             Engine.cycleRepeat()
         }
 
-        bFav = control("♡", 22f) {
-            Engine.currentTrack()?.let { Engine.toggleFav(it) }
+        bFav = control("♡", 19f) {
+            Engine.currentTrack()?.let {
+                Engine.toggleFav(it)
+            }
         }
 
         listOf(
@@ -289,7 +337,24 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        card.addView(controls)
+        info.addView(controls)
+
+        miniDiscAnimator?.cancel()
+
+        miniDiscAnimator = miniDisc?.let {
+            ObjectAnimator.ofFloat(
+                it,
+                View.ROTATION,
+                0f,
+                360f
+            ).apply {
+                duration = 12000L
+                repeatCount = ObjectAnimator.INFINITE
+                interpolator = LinearInterpolator()
+            }
+        }
+
+        miniDisplayedUri = null
         return card
     }
 
@@ -384,7 +449,9 @@ class MainActivity : ComponentActivity() {
                 lp(MATCH, WRAP, 0, 10)
             )
 
-            val list = Engine.tracks.filter { it.folder == folder }
+            val list = Engine.tracks.filter {
+                it.folder == folder
+            }
 
             list.forEachIndexed { i, track ->
                 col.addView(
@@ -461,8 +528,6 @@ class MainActivity : ComponentActivity() {
 
         col.addView(label("Audio Effects", 22f, skin.text, true))
 
-        // Bass Boost
-
         col.addView(
             label("Bass Boost", 18f, skin.text, true),
             lp(MATCH, WRAP, 12, 4)
@@ -513,8 +578,6 @@ class MainActivity : ComponentActivity() {
         )
 
         col.addView(bassBar, lp(MATCH, WRAP, 0, 12))
-
-        // 3D Virtualizer
 
         col.addView(
             label("3D Virtualizer", 18f, skin.text, true)
@@ -568,8 +631,6 @@ class MainActivity : ComponentActivity() {
 
         col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
 
-        // Equalizer
-
         col.addView(
             label("Equalizer", 22f, skin.text, true)
         )
@@ -598,16 +659,12 @@ class MainActivity : ComponentActivity() {
             return scroll(col)
         }
 
-        // Save custom preset button
-
         col.addView(
             button("＋  SAVE MY EQ PRESET") {
                 showSavePresetDialog()
             },
             lp(MATCH, WRAP, 0, 12)
         )
-
-        // Built-in and custom presets
 
         col.addView(
             label("Presets", 17f, skin.text, true),
@@ -619,7 +676,9 @@ class MainActivity : ComponentActivity() {
         presetNames.forEachIndexed { index, name ->
 
             val custom = name.startsWith("★ ")
-            val cleanName = if (custom) name.removePrefix("★ ") else name
+            val cleanName = if (custom) {
+                name.removePrefix("★ ")
+            } else name
 
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -631,7 +690,8 @@ class MainActivity : ComponentActivity() {
                     val loaded = Engine.loadEqPreset(cleanName)
                     Toast.makeText(
                         this,
-                        if (loaded) "Preset loaded" else "Preset not found",
+                        if (loaded) "Preset loaded"
+                        else "Preset not found",
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
@@ -653,13 +713,16 @@ class MainActivity : ComponentActivity() {
                             .setMessage("Delete \"$cleanName\"?")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Delete") { _, _ ->
-                                val deleted = Engine.deleteEqPreset(cleanName)
+                                val deleted =
+                                    Engine.deleteEqPreset(cleanName)
+
                                 Toast.makeText(
                                     this,
                                     if (deleted) "Preset deleted"
                                     else "Delete failed",
                                     Toast.LENGTH_SHORT
                                 ).show()
+
                                 showTab(3)
                             }
                             .show()
@@ -675,8 +738,6 @@ class MainActivity : ComponentActivity() {
 
             col.addView(row, lp(MATCH, WRAP, 0, 6))
         }
-
-        // Ten-band EQ sliders
 
         col.addView(
             label("10 Band Equalizer", 18f, skin.text, true),
@@ -950,8 +1011,6 @@ class MainActivity : ComponentActivity() {
 
         outer.addView(times)
 
-        // Poweramp-style seek bar
-
         val trackHeight = dp(3)
 
         val seekBackground = GradientDrawable().apply {
@@ -1071,7 +1130,9 @@ class MainActivity : ComponentActivity() {
         outer.addView(controls)
 
         detailFav = button("♡  Add to Favorites") {
-            Engine.currentTrack()?.let { Engine.toggleFav(it) }
+            Engine.currentTrack()?.let {
+                Engine.toggleFav(it)
+            }
             refresh()
         }
 
@@ -1117,6 +1178,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // HOME DISC ROTATION CONTROL
+
+    private fun syncMiniDiscAnimation() {
+        val animator = miniDiscAnimator ?: return
+
+        if (Engine.isPlaying) {
+            if (!animator.isStarted) {
+                animator.start()
+            } else if (!animator.isRunning) {
+                animator.resume()
+            }
+        } else {
+            if (animator.isRunning) animator.pause()
+        }
+    }
+
     private val ticker = object : Runnable {
         override fun run() {
             if (showingNowPlaying) {
@@ -1135,6 +1212,7 @@ class MainActivity : ComponentActivity() {
             }
 
             syncDiscAnimation()
+            syncMiniDiscAnimation()
             refresh()
             ui.postDelayed(this, 400)
         }
@@ -1145,6 +1223,21 @@ class MainActivity : ComponentActivity() {
 
         val track = Engine.currentTrack()
         val currentUri = track?.uri?.toString()
+
+        if (currentUri != miniDisplayedUri) {
+            miniDisplayedUri = currentUri
+            miniDisc?.rotation = 0f
+
+            val bitmap = track?.let { artwork(it) }
+
+            if (bitmap != null) {
+                miniDisc?.setImageBitmap(bitmap)
+            } else {
+                miniDisc?.setImageResource(
+                    android.R.drawable.ic_media_play
+                )
+            }
+        }
 
         nowTitle.text = track?.title ?: "Choose a song"
         nowArtist.text = track?.artist ?: "Bass Player"
@@ -1190,5 +1283,6 @@ class MainActivity : ComponentActivity() {
         }
 
         syncDiscAnimation()
+        syncMiniDiscAnimation()
     }
 }
