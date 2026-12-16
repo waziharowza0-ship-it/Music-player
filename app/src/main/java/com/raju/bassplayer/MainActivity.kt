@@ -434,6 +434,20 @@ class MainActivity : ComponentActivity() {
         val col = column()
         col.addView(label("VISUALIZATION STUDIO", 22f, skin.text, true), lp(MATCH, WRAP, 0, 6))
         col.addView(label("Tap any preview to apply its animation", 13f, skin.sub), lp(MATCH, WRAP, 0, 14))
+        liveVisualizer = LiveVisualizerView(this).apply {
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+}
+
+col.addView(
+    liveVisualizer,
+    LinearLayout.LayoutParams(
+        MATCH,
+        dp(210)
+    ).apply {
+        bottomMargin = dp(14)
+    }
+)
         val grid = GridLayout(this).apply {
             columnCount = 2
             alignmentMode = GridLayout.ALIGN_BOUNDS
