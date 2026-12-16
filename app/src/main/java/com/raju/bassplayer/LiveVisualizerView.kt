@@ -32,9 +32,16 @@ class LiveVisualizerView(context: Context) : View(context) {
     }
 
     fun setPlaying(value: Boolean) {
-        playing = value
-        if (value) startCapture() else stopCapture()
+    if (playing == value) return
+
+    playing = value
+
+    if (value) {
+        startCapture()
+    } else {
+        stopCapture()
     }
+}
 
     private fun startCapture() {
         if (!playing || sessionId <= 0) return
