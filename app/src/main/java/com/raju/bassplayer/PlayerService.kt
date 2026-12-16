@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -49,9 +48,7 @@ class PlayerService : Service() {
                 NotificationChannelCompat.Builder(
                     CHANNEL,
                     NotificationManagerCompat.IMPORTANCE_LOW
-                )
-                    .setName("Music Playback")
-                    .build()
+                ).setName("Music Playback").build()
             )
 
         Engine.addListener(listener)
@@ -73,12 +70,10 @@ class PlayerService : Service() {
                 closed = true
                 Engine.pause()
                 handler.removeCallbacksAndMessages(null)
-
                 ServiceCompat.stopForeground(
                     this,
                     ServiceCompat.STOP_FOREGROUND_REMOVE
                 )
-
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -126,24 +121,21 @@ class PlayerService : Service() {
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
-            // Playback progress indicator
+            // Correct Int values for notification progress
             .setProgress(
-                duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                position.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                duration,
+                position,
                 duration <= 0
             )
 
-            // Icon-only playback controls
             .addAction(
                 android.R.drawable.ic_media_previous,
                 "Previous",
                 action(ACTION_PREV)
             )
             .addAction(
-                if (playing)
-                    android.R.drawable.ic_media_pause
-                else
-                    android.R.drawable.ic_media_play,
+                if (playing) android.R.drawable.ic_media_pause
+                else android.R.drawable.ic_media_play,
                 if (playing) "Pause" else "Play",
                 action(ACTION_TOGGLE)
             )
@@ -154,13 +146,12 @@ class PlayerService : Service() {
             )
             .setDeleteIntent(action(ACTION_CLOSE))
 
-        val notification = builder.build()
-
         ServiceCompat.startForeground(
             this,
             NOTIF_ID,
-            notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            builder.build(),
+            android.content.pm.ServiceInfo
+                .FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         )
     }
 
