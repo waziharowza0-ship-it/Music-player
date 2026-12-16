@@ -1329,9 +1329,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private val ticker = object : Runnable {
-        override fun run() {
-            if (showingNowPlaying) {
-                val seek = detailSeek
+    override fun run() {
+        liveVisualizer?.setAudioSessionId(Engine.audioSessionId())
+        liveVisualizer?.setPlaying(Engine.isPlaying)
+
+        if (showingNowPlaying) {
+            val seek = detailSeek
 
                 if (seek != null && !dragging) {
                     val duration = Engine.duration().coerceAtLeast(1)
