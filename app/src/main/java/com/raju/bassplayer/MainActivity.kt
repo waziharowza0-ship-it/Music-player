@@ -1,4 +1,3 @@
-
 package com.raju.bassplayer
 
 import android.Manifest
@@ -97,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
     private var largeDeck: DeckAnimationView? = null
     private var liveVisualizer: LiveVisualizerView? = null
+    private var homeLiveVisualizer: LiveVisualizerView? = null
     private var miniDeck: DeckAnimationView? = null
     private var miniDiscContainer: FrameLayout? = null
     private var miniDisplayedUri: String? = null
@@ -212,8 +212,10 @@ class MainActivity : ComponentActivity() {
         ui.removeCallbacksAndMessages(null)
         largeDeck?.setPlaying(false)
         miniDeck?.setPlaying(false)
+        homeLiveVisualizer?.setPlaying(false)
         largeDeck = null
         miniDeck = null
+        homeLiveVisualizer = null
         miniDiscContainer = null
         liveVisualizer = null
         super.onDestroy()
@@ -426,12 +428,12 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
     }
-
-    // VISUALIZATION STUDIO
+        // VISUALIZATION STUDIO
 
     private fun showVisualization() {
         showingLibrary = false
         showingNowPlaying = false
+        liveVisualizer?.setPlaying(false)
         liveVisualizer = null
         content.removeAllViews()
 
@@ -694,13 +696,17 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = rounded(skin.card, 18)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
         }
 
         val liveMode = prefs.getBoolean("live_visualization_mode", false)
 
         if (liveMode) {
-            liveVisualizer = LiveVisualizerView(this).apply {
+            miniDeck?.setPlaying(false)
+            miniDeck = null
+            miniDiscContainer = null
+
+            homeLiveVisualizer = LiveVisualizerView(this).apply {
                 setStyle(
                     prefs.getInt("live_visualizer_style", 0).coerceIn(0, 11)
                 )
@@ -709,11 +715,13 @@ class MainActivity : ComponentActivity() {
             }
 
             card.addView(
-                liveVisualizer,
-                LinearLayout.LayoutParams(MATCH, dp(190))
+                homeLiveVisualizer,
+                LinearLayout.LayoutParams(MATCH, dp(105))
             )
         } else {
-            liveVisualizer = null
+            homeLiveVisualizer?.setPlaying(false)
+            homeLiveVisualizer = null
+
             miniDiscContainer = FrameLayout(this)
 
             miniDeck = DeckAnimationView(this).apply {
@@ -725,13 +733,13 @@ class MainActivity : ComponentActivity() {
             miniDiscContainer?.addView(
                 miniDeck,
                 FrameLayout.LayoutParams(
-                    dp(190), dp(190), Gravity.CENTER
+                    dp(105), dp(105), Gravity.CENTER
                 )
             )
 
             card.addView(
                 miniDiscContainer,
-                LinearLayout.LayoutParams(MATCH, dp(190))
+                LinearLayout.LayoutParams(MATCH, dp(105))
             )
         }
 
@@ -786,6 +794,13 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshHomePlayer() {
         if (!::root.isInitialized || root.childCount < 3) return
+
+        miniDeck?.setPlaying(false)
+        homeLiveVisualizer?.setPlaying(false)
+
+        miniDeck = null
+        homeLiveVisualizer = null
+        miniDiscContainer = null
 
         root.removeViewAt(2)
         root.addView(buildPlayer(), lp(MATCH, WRAP, 10))
@@ -1024,8 +1039,7 @@ class MainActivity : ComponentActivity() {
 
         return scroll(col)
     }
-
-    private fun equalizerView(): View {
+        private fun equalizerView(): View {
         val col = column()
 
         col.addView(
@@ -1541,6 +1555,9 @@ class MainActivity : ComponentActivity() {
         override fun run() {
             liveVisualizer?.setAudioSessionId(Engine.audioSessionId())
             liveVisualizer?.setPlaying(Engine.isPlaying)
+
+            homeLiveVisualizer?.setAudioSessionId(Engine.audioSessionId())
+            homeLiveVisualizer?.setPlaying(Engine.isPlaying)
 
             if (showingNowPlaying) {
                 val seek = detailSeek
