@@ -1345,25 +1345,47 @@ class MainActivity : ComponentActivity() {
     private fun themeView() {
         content.removeAllViews()
         val col = column()
-        col.addView(label("THEMES", 22f, skin.text, true), lp(MATCH, WRAP, 0, 8))
 
-        SKINS.forEach { item ->
-            val card = panel()
-            card.addView(label(item.name, 17f, item.accent, true), lp(MATCH, WRAP, 12, 12))
+        col.addView(
+            label("THEMES", 22f, skin.text, true),
+            lp(MATCH, WRAP, 0, 8)
+        )
+
+        SKINS.forEachIndexed { index, item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(skin.card, 14)
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                isClickable = true
+                isFocusable = true
+            }
+
+            card.addView(
+                label(item.name, 17f, item.accent, true),
+                lp(MATCH, WRAP)
+            )
+
             card.setOnClickListener {
                 skin = item
+                prefs.edit().putInt("skin", index).apply()
+                root.setBackgroundColor(skin.bg)
                 applyMiniDiscStyle()
                 showTab(4)
             }
-            col.addView(card, lp(MATCH, WRAP, 0, 6))
+
+            col.addView(card, lp(MATCH, WRAP, 0, 8))
         }
-        content.addView(col)
+
+        content.addView(
+            scroll(col),
+            FrameLayout.LayoutParams(MATCH, MATCH)
+        )
     }
 
     private fun applyMiniDiscStyle() {
         refreshHomePlayer()
         if (showingNowPlaying) {
-            Engine.currentTrack?.let { openNowPlaying() }
+            Engine.currentTrack()?.let { openNowPlaying() }
         }
     }
 
@@ -1374,7 +1396,7 @@ class MainActivity : ComponentActivity() {
             val data = retriever.embeddedPicture
             retriever.release()
             data?.let {
-                BitmapFactory.decodeByteArray(it, 0, it.size)
+                BitmapFactory.decodeByteArray(data, 0, data.size)
             }
         } catch (_: Exception) {
             null
@@ -1382,7 +1404,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openNowPlaying() {
-        val track = Engine.currentTrack ?: return
+        val track = Engine.currentTrack() ?: return
         showingLibrary = false
         showingNowPlaying = true
         content.removeAllViews()
@@ -1394,50 +1416,113 @@ class MainActivity : ComponentActivity() {
         val col = column()
         col.gravity = Gravity.CENTER_HORIZONTAL
 
-        val cover = ImageView(this)
-        val bitmap = artwork(track)
-        if (bitmap != null) {
-            cover.setImageBitmap(bitmap)
-        } else {
-            cover.setImageResource(android.R.drawable.ic_media_play)
+        val cover = ImageView(this).apply {
+            val bitmap = artwork(track)
+            if (bitmap != null) {
+                setImageBitmap(bitmap)
+            } else {
+                setImageResource(android.R.drawable.ic_media_play)
+            }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(skin.card, 18)
         }
-        cover.scaleType = ImageView.ScaleType.CENTER_CROP
-        cover.background = rounded(skin.panel, 18)
+
         col.addView(cover, lp(dp(210), dp(210), 0, 12))
 
-        col.addView(label(track.title, 20f, skin.text, true), lp(MATCH, WRAP, 8, 4))
-        col.addView(label(track.artist, 14f, skin.sub), lp(MATCH, WRAP, 8, 8))
+        col.addView(
+            label(track.title, 20f, skin.text, true),
+            lp(MATCH, WRAP, 8, 4)
+        )
 
-        val seek = SeekBar(this)
-        seek.max = maxOf(1, track.duration)
-        seek.progress = Engine.player.currentPosition.coerceIn(0, seek.max)
+        col.addView(
+            label(track.artist, 14f, skin.sub),
+            lp(MATCH, WRAP, 8, 8)
+        )
+
+        val seek = SeekBar(this).apply {
+            max = maxOf(1, Engine.duration())
+            progress = Engine.position().coerceIn(0, max)
+        }
+
         detailSeek = seek
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) Engine.player.seekTo(progress)
+
+        seek.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    s: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) Engine.seekTo(progress)
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
             }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
+        )
+
         col.addView(seek, lp(MATCH, WRAP, 12, 4))
 
-        val times = row()
-        times.addView(label(formatTime(Engine.player.currentPosition), 12f, skin.sub), lp(0, WRAP, 0, 0, 1f))
-        times.addView(label(formatTime(track.duration), 12f, skin.sub), lp(WRAP, WRAP))
+        val times = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        timeCurrent = label(
+            formatTime(Engine.position()),
+            12f,
+            skin.sub
+        )
+
+        timeTotal = label(
+            formatTime(Engine.duration()),
+            12f,
+            skin.sub
+        )
+
+        times.addView(
+            timeCurrent,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        times.addView(timeTotal, lp(WRAP, WRAP))
+
         col.addView(times, lp(MATCH, WRAP, 12, 4))
 
-        val controls = row()
-        controls.gravity = Gravity.CENTER
-        controls.addView(actionButton("⏮") { Engine.previous() }, lp(dp(52), dp(52), 4, 4))
-        controls.addView(actionButton(if (Engine.isPlaying) "⏸" else "▶") {
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        controls.addView(
+            control("⏮", 22f) { Engine.prev() },
+            lp(dp(52), dp(52), 4, 4)
+        )
+
+        detailPlay = control(
+            if (Engine.isPlaying) "⏸" else "▶",
+            26f
+        ) {
             Engine.toggle()
             openNowPlaying()
-        }, lp(dp(60), dp(60), 4, 4))
-        controls.addView(actionButton("⏭") { Engine.next() }, lp(dp(52), dp(52), 4, 4))
+        }
+
+        controls.addView(
+            detailPlay,
+            lp(dp(60), dp(60), 4, 4)
+        )
+
+        controls.addView(
+            control("⏭", 22f) { Engine.next() },
+            lp(dp(52), dp(52), 4, 4)
+        )
+
         col.addView(controls, lp(MATCH, WRAP, 8, 12))
 
-        val close = actionButton("CLOSE") { closeNowPlaying() }
-        col.addView(close, lp(MATCH, dp(46), 12, 8))
+        col.addView(
+            button("CLOSE") { closeNowPlaying() },
+            lp(MATCH, dp(46), 12, 8)
+        )
 
         return scroll(col)
     }
@@ -1451,24 +1536,33 @@ class MainActivity : ComponentActivity() {
 
     private fun closeNowPlaying() {
         showingNowPlaying = false
-        showTab(selectedTab)
+        showTab(tab)
     }
 
     private fun syncDiscAnimation() {
         miniDeck?.invalidate()
         liveVisualizer?.invalidate()
+        homeLiveVisualizer?.invalidate()
     }
 
     private val ticker = object : Runnable {
         override fun run() {
             if (showingNowPlaying) {
                 val seek = detailSeek
-                val track = Engine.currentTrack
-                if (seek != null && track != null) {
-                    seek.max = maxOf(1, track.duration)
-                    seek.progress = Engine.player.currentPosition.coerceIn(0, seek.max)
+
+                if (seek != null) {
+                    val duration = maxOf(1, Engine.duration())
+                    seek.max = duration
+                    seek.progress = Engine.position().coerceIn(0, duration)
                 }
+
+                timeCurrent?.text = formatTime(Engine.position())
+                timeTotal?.text = formatTime(Engine.duration())
+
+                detailPlay?.text =
+                    if (Engine.isPlaying) "⏸" else "▶"
             }
+
             refreshHomePlayer()
             ui.postDelayed(this, 500)
         }
@@ -1476,8 +1570,9 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         refreshHomePlayer()
+
         if (showingNowPlaying) {
-            Engine.currentTrack?.let { openNowPlaying() }
+            Engine.currentTrack()?.let { openNowPlaying() }
         }
     }
 }
