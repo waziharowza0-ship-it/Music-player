@@ -11,13 +11,13 @@ import android.view.View
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 class LiveVisualizerView(context: Context) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lock = Any()
 
     private var visualizer: Visualizer? = null
     private var sessionId = 0
@@ -26,7 +26,6 @@ class LiveVisualizerView(context: Context) : View(context) {
     private var style = 0
 
     private val levels = FloatArray(64)
-    private val lock = Any()
 
     private val cyan = Color.rgb(30, 220, 255)
     private val purple = Color.rgb(170, 65, 255)
@@ -38,14 +37,14 @@ class LiveVisualizerView(context: Context) : View(context) {
     }
 
     fun setAudioSessionId(id: Int) {
-        if (id > 0 && id != sessionId) {
+        if (id <= 0) return
+
+        if (sessionId != id) {
             sessionId = id
 
-            if (playing && activeSession != id) {
+            if (playing) {
                 startCapture(id)
             }
-        } else if (playing && activeSession == -1) {
-            startCapture(if (sessionId > 0) sessionId else 0)
         }
     }
 
@@ -53,26 +52,30 @@ class LiveVisualizerView(context: Context) : View(context) {
         playing = value
 
         if (value) {
-            if (activeSession == -1) {
-                startCapture(if (sessionId > 0) sessionId else 0)
+            if (sessionId > 0 && activeSession != sessionId) {
+                startCapture(sessionId)
             }
         } else {
             stopCapture()
+
             synchronized(lock) {
                 levels.fill(0f)
             }
+
             invalidate()
         }
     }
 
     private fun startCapture(id: Int) {
-        if (!playing) return
+        if (!playing || id <= 0) return
 
         stopCapture()
 
         try {
             val capture = Visualizer(id)
-            capture.captureSize = Visualizer.getCaptureSizeRange()[1]
+
+            val range = Visualizer.getCaptureSizeRange()
+            capture.captureSize = range[1]
 
             capture.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
@@ -85,7 +88,10 @@ class LiveVisualizerView(context: Context) : View(context) {
                         if (waveform == null || waveform.isEmpty()) return
 
                         synchronized(lock) {
-                            val step = maxOf(1, waveform.size / levels.size)
+                            val step = maxOf(
+                                1,
+                                waveform.size / levels.size
+                            )
 
                             for (i in levels.indices) {
                                 val start = i * step
@@ -98,18 +104,22 @@ class LiveVisualizerView(context: Context) : View(context) {
 
                                 for (j in start until end) {
                                     val sample = abs(
-                                        waveform[j].toInt() and 0xFF - 128
+                                        (waveform[j].toInt() and 0xFF) - 128
                                     ) / 128f
 
-                                    if (sample > peak) peak = sample
+                                    if (sample > peak) {
+                                        peak = sample
+                                    }
                                 }
 
-                                val value = (peak * 2.8f).coerceIn(0f, 1f)
-
-                                levels[i] = (
-                                    levels[i] * 0.25f +
-                                    value * 0.75f
+                                val value = (
+                                    peak * 2.5f
                                 ).coerceIn(0f, 1f)
+
+                                levels[i] = maxOf(
+                                    levels[i] * 0.35f,
+                                    value
+                                )
                             }
                         }
 
@@ -124,27 +134,23 @@ class LiveVisualizerView(context: Context) : View(context) {
                         if (fft == null || fft.size < 8) return
 
                         synchronized(lock) {
-                            val usableBins = (fft.size / 2) - 1
+                            val totalBins = (fft.size - 2) / 2
+                            val binsPerLevel = maxOf(
+                                1,
+                                totalBins / levels.size
+                            )
 
                             for (i in levels.indices) {
-                                val low = 2 + (
-                                    i.toFloat() / levels.size *
-                                    (usableBins - 2)
-                                ).toInt()
-
-                                val high = maxOf(
-                                    low + 1,
-                                    2 + (
-                                        (i + 1).toFloat() /
-                                        levels.size *
-                                        (usableBins - 2)
-                                    ).toInt()
+                                val firstBin = 1 + i * binsPerLevel
+                                val lastBin = minOf(
+                                    totalBins,
+                                    firstBin + binsPerLevel
                                 )
 
                                 var peak = 0f
 
-                                for (bin in low until minOf(high, usableBins)) {
-                                    val index = bin * 2
+                                for (bin in firstBin until lastBin) {
+                                    val index = 2 + bin * 2
 
                                     if (index + 1 >= fft.size) break
 
@@ -159,18 +165,17 @@ class LiveVisualizerView(context: Context) : View(context) {
                                     )
 
                                     val value = (
-                                        magnitude / 55f
+                                        magnitude / 24f
                                     ).coerceIn(0f, 1f)
 
-                                    if (value > peak) peak = value
+                                    if (value > peak) {
+                                        peak = value
+                                    }
                                 }
 
-                                val old = levels[i]
-                                val combined = maxOf(old, peak)
-
                                 levels[i] = (
-                                    old * 0.30f +
-                                    combined * 0.70f
+                                    levels[i] * 0.25f +
+                                    peak * 0.75f
                                 ).coerceIn(0f, 1f)
                             }
                         }
@@ -183,9 +188,17 @@ class LiveVisualizerView(context: Context) : View(context) {
                 true
             )
 
+            val status = capture.setEnabled(true)
+
+            if (status != Visualizer.SUCCESS || !capture.enabled) {
+                capture.release()
+                activeSession = -1
+                visualizer = null
+                return
+            }
+
             visualizer = capture
             activeSession = id
-            capture.enabled = true
 
         } catch (_: Exception) {
             visualizer = null
@@ -204,7 +217,7 @@ class LiveVisualizerView(context: Context) : View(context) {
         activeSession = -1
     }
 
-    private fun line(
+    private fun drawLine(
         canvas: Canvas,
         x1: Float,
         y1: Float,
@@ -221,7 +234,7 @@ class LiveVisualizerView(context: Context) : View(context) {
         canvas.drawLine(x1, y1, x2, y2, paint)
     }
 
-    private fun circle(
+    private fun drawCircle(
         canvas: Canvas,
         x: Float,
         y: Float,
@@ -238,6 +251,8 @@ class LiveVisualizerView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+
+        if (width <= 0 || height <= 0) return
 
         val cx = width / 2f
         val cy = height / 2f
@@ -259,7 +274,7 @@ class LiveVisualizerView(context: Context) : View(context) {
 
                     val len = 5f + values[i] * radius * 0.75f
 
-                    line(
+                    drawLine(
                         canvas,
                         cx + cos(a) * radius,
                         cy + sin(a) * radius,
@@ -274,7 +289,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                 val gap = width.toFloat() / count
 
                 for (i in 0 until count) {
-                    val h = 8f + values[i] * height * 0.65f
+                    val h = 5f + values[i] * height * 0.75f
                     val x = i * gap + gap * 0.2f
                     val barW = gap * 0.6f
 
@@ -363,7 +378,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                         radius * 0.55f
                     }
 
-                    line(
+                    drawLine(
                         canvas,
                         cx + cos(a) * inner,
                         cy + sin(a) * inner,
@@ -374,7 +389,13 @@ class LiveVisualizerView(context: Context) : View(context) {
                     )
                 }
 
-                circle(canvas, cx, cy, radius * 0.2f, purple)
+                drawCircle(
+                    canvas,
+                    cx,
+                    cy,
+                    radius * 0.2f,
+                    purple
+                )
             }
 
             5, 11 -> {
@@ -384,7 +405,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val r = radius * (0.25f + i * 0.13f) +
                         energy * radius * 0.18f
 
-                    circle(
+                    drawCircle(
                         canvas,
                         cx,
                         cy,
@@ -423,7 +444,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val y = (i + 1) * height / 9f
                     val w = width * (0.15f + v * 0.8f)
 
-                    line(
+                    drawLine(
                         canvas,
                         cx - w / 2f,
                         y,
@@ -440,8 +461,8 @@ class LiveVisualizerView(context: Context) : View(context) {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
 
-        if (playing && activeSession == -1) {
-            startCapture(if (sessionId > 0) sessionId else 0)
+        if (playing && sessionId > 0 && activeSession != sessionId) {
+            startCapture(sessionId)
         }
     }
 
