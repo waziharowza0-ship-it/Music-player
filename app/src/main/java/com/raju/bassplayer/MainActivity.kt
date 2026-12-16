@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var largeDeck: DeckAnimationView? = null
+    private var liveVisualizer: LiveVisualizerView? = null
     private var miniDeck: DeckAnimationView? = null
     private var miniDiscContainer: FrameLayout? = null
     private var miniDisplayedUri: String? = null
