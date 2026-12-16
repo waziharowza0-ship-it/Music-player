@@ -1,4 +1,3 @@
-
 @file:androidx.annotation.OptIn(
     androidx.media3.common.util.UnstableApi::class
 )
@@ -45,6 +44,11 @@ object Engine {
 
     private var bassStrength = 500
     private var virtualizerStrength = 400
+
+    // LIVE VISUALIZER AUDIO SESSION
+    private var outputAudioSessionId = 0
+
+    fun audioSessionId(): Int = outputAudioSessionId
 
     private val main = Handler(Looper.getMainLooper())
     private val listeners = ArrayList<() -> Unit>()
@@ -115,7 +119,9 @@ object Engine {
                 eventTime: AnalyticsListener.EventTime,
                 audioSessionId: Int
             ) {
+                outputAudioSessionId = audioSessionId
                 attachEffects(audioSessionId)
+                notifyChanged()
             }
         })
 
@@ -147,7 +153,6 @@ object Engine {
     }
 
     fun eqAvailable(): Boolean = true
-
     fun isEqEnabled(): Boolean = eqEnabled
 
     fun toggleEq() {
@@ -157,7 +162,6 @@ object Engine {
     }
 
     fun eqBands(): Int = 10
-
     fun eqHz(i: Int): Int = frequencies.getOrElse(i) { 0 }
 
     fun eqLevel(i: Int): Int =
