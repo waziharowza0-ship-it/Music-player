@@ -1541,6 +1541,7 @@ class MainActivity : ComponentActivity() {
         homeLiveVisualizer?.invalidate()
     }
 
+    
     private val ticker = object : Runnable {
         override fun run() {
             if (showingNowPlaying) {
@@ -1559,7 +1560,7 @@ class MainActivity : ComponentActivity() {
                     if (Engine.isPlaying) "⏸" else "▶"
             }
 
-            refreshHomePlayer()
+            // প্রতি ৫০০ মিলিসেকেন্ডে প্লেয়ার নতুন করে তৈরি করা যাবে না।
             ui.postDelayed(this, 500)
         }
     }
