@@ -46,6 +46,62 @@ class MainActivity : ComponentActivity() {
     private var displayedUri: String? = null
     private var showingLibrary = false
 
+    // GLOBAL BACK NAVIGATION
+    private data class ScreenState(
+        val tab: Int,
+        val folder: String?,
+        val library: Boolean,
+        val nowPlaying: Boolean
+    )
+
+    private val screenHistory = java.util.ArrayDeque<ScreenState>()
+    private var restoringScreen = false
+
+    private fun rememberScreen() {
+        if (restoringScreen || !::content.isInitialized) return
+
+        screenHistory.addLast(
+            ScreenState(
+                tab = tab,
+                folder = folder,
+                library = showingLibrary,
+                nowPlaying = showingNowPlaying
+            )
+        )
+
+        if (screenHistory.size > 40) {
+            screenHistory.removeFirst()
+        }
+    }
+
+    private fun goBackToPreviousScreen(): Boolean {
+        if (screenHistory.isEmpty()) return false
+
+        val previous = screenHistory.removeLast()
+        restoringScreen = true
+
+        folder = previous.folder
+
+        when {
+            previous.nowPlaying -> {
+                showingLibrary = false
+                showingNowPlaying = false
+                openNowPlaying()
+            }
+
+            previous.library -> {
+                showLibrary()
+            }
+
+            else -> {
+                showTab(previous.tab)
+            }
+        }
+
+        restoringScreen = false
+        return true
+    }
+
     private var largeDeck: DeckAnimationView? = null
     private var miniDeck: DeckAnimationView? = null
     private var miniDiscContainer: FrameLayout? = null
@@ -161,15 +217,25 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         when {
+            goBackToPreviousScreen() -> Unit
+
+            folder != null && !showingLibrary && !showingNowPlaying -> {
+                folder = null
+                showTab(1)
+            }
+
             showingNowPlaying -> closeNowPlaying()
+
             showingLibrary -> {
                 showingLibrary = false
                 showTab(0)
             }
-            folder != null -> {
-                folder = null
-                showTab(1)
+
+            tab != 0 -> {
+                showTab(0)
+                screenHistory.clear()
             }
+
             else -> super.onBackPressed()
         }
     }
@@ -264,12 +330,33 @@ class MainActivity : ComponentActivity() {
 
         popup.setOnMenuItemClickListener {
             when (it.title.toString()) {
-                "Music Library" -> showLibrary()
+                "Music Library" -> {
+                    rememberScreen()
+                    showLibrary()
+                }
+
                 "Scan Music" -> scan()
-                "Visualization & Disc Animation" -> showVisualization()
-                "Audio & Equalizer" -> showTab(3)
-                "Look & Feel / Theme" -> showTab(4)
-                "Playback Controls" -> openNowPlaying()
+
+                "Visualization & Disc Animation" -> {
+                    rememberScreen()
+                    showVisualization()
+                }
+
+                "Audio & Equalizer" -> {
+                    rememberScreen()
+                    showTab(3)
+                }
+
+                "Look & Feel / Theme" -> {
+                    rememberScreen()
+                    showTab(4)
+                }
+
+                "Playback Controls" -> {
+                    rememberScreen()
+                    openNowPlaying()
+                }
+
                 "Audio Output" -> AlertDialog.Builder(this)
                     .setTitle("Audio Output")
                     .setMessage(
@@ -277,6 +364,7 @@ class MainActivity : ComponentActivity() {
                         "Connect Bluetooth or wired audio using phone settings."
                     )
                     .setPositiveButton("OK", null).show()
+
                 "About" -> AlertDialog.Builder(this)
                     .setTitle("MUSIC PLAYER")
                     .setMessage("Version 2.0\nCreated by RAJU")
@@ -284,6 +372,7 @@ class MainActivity : ComponentActivity() {
             }
             true
         }
+
         popup.show()
     }
 
@@ -313,6 +402,7 @@ class MainActivity : ComponentActivity() {
         choices.forEach { (name, index) ->
             col.addView(
                 button(name) {
+                    rememberScreen()
                     showingLibrary = false
                     showTab(index)
                 },
@@ -373,6 +463,7 @@ class MainActivity : ComponentActivity() {
 
         col.addView(
             button("OPEN NOW PLAYING") {
+                rememberScreen()
                 openNowPlaying()
             },
             lp(MATCH, WRAP, 16, 8)
@@ -441,7 +532,10 @@ class MainActivity : ComponentActivity() {
         info.addView(nowArtist)
 
         info.addView(
-            button("OPEN NOW PLAYING") { openNowPlaying() },
+            button("OPEN NOW PLAYING") {
+                rememberScreen()
+                openNowPlaying()
+            },
             lp(MATCH, WRAP, 6, 4)
         )
 
@@ -530,6 +624,7 @@ class MainActivity : ComponentActivity() {
             button("▶  Play all songs") {
                 if (Engine.tracks.isNotEmpty()) {
                     Engine.playContext(Engine.tracks, 0)
+                    rememberScreen()
                     openNowPlaying()
                 }
             },
@@ -564,6 +659,7 @@ class MainActivity : ComponentActivity() {
                     button(
                         "📁  $name  (${groups[name]?.size ?: 0})"
                     ) {
+                        rememberScreen()
                         folder = name
                         showTab(1)
                     },
@@ -573,8 +669,10 @@ class MainActivity : ComponentActivity() {
         } else {
             col.addView(
                 button("← Back to folders") {
-                    folder = null
-                    showTab(1)
+                    if (!goBackToPreviousScreen()) {
+                        folder = null
+                        showTab(1)
+                    }
                 },
                 lp(MATCH, WRAP, 0, 10)
             )
@@ -626,6 +724,7 @@ class MainActivity : ComponentActivity() {
 
         row.setOnClickListener {
             Engine.playContext(list, index)
+            rememberScreen()
             openNowPlaying()
         }
 
@@ -666,6 +765,7 @@ class MainActivity : ComponentActivity() {
                                 setImageBitmap(image)
                                 adjustViewBounds = true
                             }
+
                             AlertDialog.Builder(this)
                                 .setTitle("Album Art")
                                 .setView(iv)
@@ -762,6 +862,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     if (fromUser) Engine.setBassStrength(progress)
                 }
+
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             }
@@ -808,6 +909,7 @@ class MainActivity : ComponentActivity() {
                         Engine.setVirtualizerStrength(progress)
                     }
                 }
+
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             }
@@ -881,6 +983,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         Engine.usePreset(index)
                     }
+
                     showTab(3)
                 },
                 LinearLayout.LayoutParams(0, WRAP, 1f)
@@ -937,6 +1040,7 @@ class MainActivity : ComponentActivity() {
                             Engine.setEqBand(i, progress + range[0])
                         }
                     }
+
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 }
@@ -973,14 +1077,17 @@ class MainActivity : ComponentActivity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
                 val name = input.text.toString().trim()
+
                 if (name.isNotEmpty()) {
                     val saved = Engine.saveEqPreset(name)
+
                     Toast.makeText(
                         this,
                         if (saved) "Preset saved"
                         else "Invalid preset name",
                         Toast.LENGTH_SHORT
                     ).show()
+
                     showTab(3)
                 }
             }.show()
