@@ -15,7 +15,8 @@ import android.view.animation.LinearInterpolator
 class DeckAnimationView(context: Context) : View(context) {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val artworkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val artworkPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     private var angle = 0f
     private var style = 0
@@ -95,9 +96,12 @@ class DeckAnimationView(context: Context) : View(context) {
 
     private fun drawCenterArtwork(c: Canvas, r: Float) {
         val centerRadius = r * 0.255f
+
         val rect = RectF(
-            -centerRadius, -centerRadius,
-            centerRadius, centerRadius
+            -centerRadius,
+            -centerRadius,
+            centerRadius,
+            centerRadius
         )
 
         val path = Path().apply {
@@ -108,6 +112,7 @@ class DeckAnimationView(context: Context) : View(context) {
         c.clipPath(path)
 
         val image = artwork
+
         if (image != null && !image.isRecycled) {
             c.drawBitmap(image, null, rect, artworkPaint)
         } else {
@@ -116,27 +121,49 @@ class DeckAnimationView(context: Context) : View(context) {
                 Color.rgb(115, 40, 220),
                 Color.rgb(255, 45, 140)
             )
+
             val shader = android.graphics.LinearGradient(
-                -centerRadius, -centerRadius,
-                centerRadius, centerRadius,
-                colors, null,
+                -centerRadius,
+                -centerRadius,
+                centerRadius,
+                centerRadius,
+                colors,
+                null,
                 android.graphics.Shader.TileMode.CLAMP
             )
+
             artworkPaint.shader = shader
             c.drawCircle(0f, 0f, centerRadius, artworkPaint)
             artworkPaint.shader = null
 
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = centerRadius * 0.72f
+                textSize = centerRadius * 0.43f
                 textAlign = Paint.Align.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setShadowLayer(5f, 0f, 2f, Color.BLACK)
             }
+
             c.drawText(
-                "R",
+                "RAJU",
                 0f,
-                centerRadius * 0.25f,
-                textPaint
+                centerRadius * 0.12f,
+                titlePaint
+            )
+
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = centerRadius * 0.19f
+                textAlign = Paint.Align.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                letterSpacing = 0.16f
+            }
+
+            c.drawText(
+                "MUSIC",
+                0f,
+                centerRadius * 0.48f,
+                subPaint
             )
         }
 
@@ -341,6 +368,7 @@ class DeckAnimationView(context: Context) : View(context) {
 
         c.save()
         c.rotate(angle)
+
         for (i in 0..7) {
             c.save()
             c.rotate(i * 45f)
@@ -348,6 +376,7 @@ class DeckAnimationView(context: Context) : View(context) {
             c.drawLine(0f, -r * 0.34f, 0f, -r * 0.82f, p)
             c.restore()
         }
+
         c.restore()
 
         fill(Color.rgb(30, 20, 50))
