@@ -14,8 +14,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.widget.Toast
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -114,16 +112,7 @@ object Engine {
         player = ExoPlayer.Builder(
             app,
             RajuRenderersFactory(app, tenBandEq)
-        )
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                true // ফোন কল/অন্য অ্যাপের সাউন্ডে অডিও ফোকাস সামলায়
-            )
-            .setHandleAudioBecomingNoisy(true) // হেডফোন খুললে থামে
-            .build()
+        ).build()
 
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSessionIdChanged(
@@ -138,9 +127,6 @@ object Engine {
 
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) {
-                    errors = 0 // গান সত্যিই চলেছে, তাই ব্যর্থতার গণনা রিসেট
-                }
                 if (playbackState == Player.STATE_ENDED) {
                     onCompletion()
                 }
@@ -164,7 +150,6 @@ object Engine {
             prefs.getFloat("softwareEq$index", 0f)
         }
         tenBandEq.setAllGains(values)
-        tenBandEq.enabled = eqEnabled
     }
 
     fun eqAvailable(): Boolean = true
@@ -172,7 +157,6 @@ object Engine {
 
     fun toggleEq() {
         eqEnabled = !eqEnabled
-        tenBandEq.enabled = eqEnabled
         prefs.edit().putBoolean("eqEnabled", eqEnabled).apply()
         notifyChanged()
     }
@@ -459,16 +443,7 @@ object Engine {
     private fun skipOnError() {
         errors++
 
-        // সব গান ব্যর্থ হলে অনন্ত লুপ না করে থেমে যাবে
         if (errors > queue.size) {
-            main.post {
-                Toast.makeText(
-                    app,
-                    "কোনো গান চালানো যাচ্ছে না",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            if (::player.isInitialized) player.pause()
             notifyChanged()
             return
         }
@@ -479,9 +454,7 @@ object Engine {
                 "Can't play this file. Skipping...",
                 Toast.LENGTH_SHORT
             ).show()
-            // next() ব্যবহার করা হচ্ছে না, কারণ next() errors কে 0 করে দেয়
-            pos = if (pos + 1 < queue.size) pos + 1 else 0
-            load()
+            next()
         }
     }
 
