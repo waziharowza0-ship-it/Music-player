@@ -1608,22 +1608,22 @@ private fun showVisualization() {
         if (showingNowPlaying) {
             val seek = detailSeek
 
-                if (seek != null && !dragging) {
-                    val duration = Engine.duration().coerceAtLeast(1)
-                    val position = Engine.position().coerceIn(0, duration)
+            if (seek != null && !dragging) {
+                val duration = Engine.duration().coerceAtLeast(1)
+                val position = Engine.position().coerceIn(0, duration)
 
-                    seek.max = duration
-                    seek.progress = position
-                    timeCurrent?.text = formatTime(position)
-                    timeTotal?.text = formatTime(duration)
-                }
+                seek.max = duration
+                seek.progress = position
+                timeCurrent?.text = formatTime(position)
+                timeTotal?.text = formatTime(duration)
             }
-
-            syncDiscAnimation()
-            refresh()
-            ui.postDelayed(this, 400)
         }
+
+        syncDiscAnimation()
+        refresh()
+        ui.postDelayed(this, 400)
     }
+}
 
     private fun refresh() {
         if (!::nowTitle.isInitialized) return
