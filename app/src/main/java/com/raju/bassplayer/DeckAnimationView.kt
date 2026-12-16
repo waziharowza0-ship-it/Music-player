@@ -3,6 +3,7 @@ package com.raju.bassplayer
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -14,10 +15,13 @@ import android.view.animation.LinearInterpolator
 class DeckAnimationView(context: Context) : View(context) {
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val artworkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
     private var angle = 0f
     private var style = 0
     private var playing = false
     private var animator: ValueAnimator? = null
+    private var artwork: Bitmap? = null
 
     private val cyan = Color.rgb(40, 220, 255)
     private val pink = Color.rgb(255, 55, 210)
@@ -28,10 +32,14 @@ class DeckAnimationView(context: Context) : View(context) {
         invalidate()
     }
 
+    fun setArtwork(bitmap: Bitmap?) {
+        artwork = bitmap
+        invalidate()
+    }
+
     fun setPlaying(value: Boolean) {
         if (playing == value) return
         playing = value
-
         if (playing) startAnimation() else stopAnimation()
     }
 
@@ -81,7 +89,68 @@ class DeckAnimationView(context: Context) : View(context) {
             else -> drawNeon(canvas, radius)
         }
 
+        drawCenterArtwork(canvas, radius)
         canvas.restore()
+    }
+
+    private fun drawCenterArtwork(c: Canvas, r: Float) {
+        val centerRadius = r * 0.255f
+        val rect = RectF(
+            -centerRadius, -centerRadius,
+            centerRadius, centerRadius
+        )
+
+        val path = Path().apply {
+            addCircle(0f, 0f, centerRadius, Path.Direction.CW)
+        }
+
+        c.save()
+        c.clipPath(path)
+
+        val image = artwork
+        if (image != null && !image.isRecycled) {
+            c.drawBitmap(image, null, rect, artworkPaint)
+        } else {
+            val colors = intArrayOf(
+                Color.rgb(0, 210, 255),
+                Color.rgb(115, 40, 220),
+                Color.rgb(255, 45, 140)
+            )
+            val shader = android.graphics.LinearGradient(
+                -centerRadius, -centerRadius,
+                centerRadius, centerRadius,
+                colors, null,
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            artworkPaint.shader = shader
+            c.drawCircle(0f, 0f, centerRadius, artworkPaint)
+            artworkPaint.shader = null
+
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = centerRadius * 0.72f
+                textAlign = Paint.Align.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            c.drawText(
+                "R",
+                0f,
+                centerRadius * 0.25f,
+                textPaint
+            )
+        }
+
+        c.restore()
+
+        p.style = Paint.Style.STROKE
+        p.color = Color.WHITE
+        p.strokeWidth = r * 0.025f
+        p.shader = null
+        c.drawCircle(0f, 0f, centerRadius, p)
+
+        p.style = Paint.Style.FILL
+        p.color = Color.WHITE
+        c.drawCircle(0f, 0f, r * 0.025f, p)
     }
 
     private fun fill(color: Int) {
@@ -125,10 +194,7 @@ class DeckAnimationView(context: Context) : View(context) {
         c.drawCircle(0f, 0f, r, p)
 
         for (i in 1..9) {
-            stroke(
-                if (i % 2 == 0) cyan else Color.WHITE,
-                r * 0.012f
-            )
+            stroke(if (i % 2 == 0) cyan else Color.WHITE, r * 0.012f)
             c.drawCircle(0f, 0f, r * (0.36f + i * 0.065f), p)
         }
 
@@ -208,7 +274,11 @@ class DeckAnimationView(context: Context) : View(context) {
 
         val tape = Path().apply {
             moveTo(-r * 0.20f, r * 0.15f)
-            cubicTo(-r * 0.12f, r * 0.48f, r * 0.12f, r * 0.48f, r * 0.20f, r * 0.15f)
+            cubicTo(
+                -r * 0.12f, r * 0.48f,
+                r * 0.12f, r * 0.48f,
+                r * 0.20f, r * 0.15f
+            )
         }
 
         stroke(Color.rgb(235, 180, 70), r * 0.025f)
@@ -251,7 +321,6 @@ class DeckAnimationView(context: Context) : View(context) {
 
         fill(Color.rgb(20, 25, 35))
         c.drawCircle(0f, 0f, r * 0.16f, p)
-
         c.restore()
     }
 
