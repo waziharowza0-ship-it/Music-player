@@ -60,10 +60,17 @@ class MainActivity : ComponentActivity() {
         if (restoringScreen || !::content.isInitialized) return
 
         screenHistory.addLast(
-            ScreenState(tab, folder, showingLibrary, showingNowPlaying)
+            ScreenState(
+                tab = tab,
+                folder = folder,
+                library = showingLibrary,
+                nowPlaying = showingNowPlaying
+            )
         )
 
-        if (screenHistory.size > 40) screenHistory.removeFirst()
+        if (screenHistory.size > 40) {
+            screenHistory.removeFirst()
+        }
     }
 
     private fun goBackToPreviousScreen(): Boolean {
@@ -96,10 +103,18 @@ class MainActivity : ComponentActivity() {
     private var miniAnimationStyle = 0
 
     private val miniStyles = listOf(
-        "Vinyl Disc", "Mirror CD", "Cassette", "Reel Tape",
-        "Neon Disc", "Aurora Disc", "Hologram Disc",
-        "Pulse Ring Disc", "Rainbow Disc", "Galaxy Disc",
-        "Crystal Disc", "Minimal Disc"
+        "Vinyl Disc",
+        "Mirror CD",
+        "Cassette",
+        "Reel Tape",
+        "Neon Disc",
+        "Aurora Disc",
+        "Hologram Disc",
+        "Pulse Ring Disc",
+        "Rainbow Disc",
+        "Galaxy Disc",
+        "Crystal Disc",
+        "Minimal Disc"
     )
 
     private var detailSeek: SeekBar? = null
@@ -195,18 +210,14 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         Engine.removeListener(listener)
         ui.removeCallbacksAndMessages(null)
-
         largeDeck?.setPlaying(false)
         miniDeck?.setPlaying(false)
         homeLiveVisualizer?.setPlaying(false)
-        liveVisualizer?.setPlaying(false)
-
         largeDeck = null
         miniDeck = null
         homeLiveVisualizer = null
-        liveVisualizer = null
         miniDiscContainer = null
-
+        liveVisualizer = null
         super.onDestroy()
     }
 
@@ -309,7 +320,7 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(MATCH, 0, 1f)
         )
 
-        root.addView(buildPlayer(), lp(MATCH, WRAP, 6))
+        root.addView(buildPlayer(), lp(MATCH, WRAP, 10))
         setContentView(root)
     }
 
@@ -379,7 +390,6 @@ class MainActivity : ComponentActivity() {
         showingLibrary = true
         showingNowPlaying = false
         folder = null
-
         largeDeck?.setPlaying(false)
         largeDeck = null
         content.removeAllViews()
@@ -418,7 +428,9 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
     }
-        private fun showVisualization() {
+        // VISUALIZATION STUDIO
+
+    private fun showVisualization() {
         showingLibrary = false
         showingNowPlaying = false
         liveVisualizer?.setPlaying(false)
@@ -430,10 +442,18 @@ class MainActivity : ComponentActivity() {
             .coerceIn(0, 11)
 
         val liveStyles = listOf(
-            "Circular Spectrum", "Equalizer Bars", "Mirror Spectrum",
-            "Waveform", "Radial Energy", "Neon Rings",
-            "Particle Orbit", "Spectrum Glow", "Dual Wave",
-            "Laser Lines", "Star Burst", "Pulse Rings"
+            "Circular Spectrum",
+            "Equalizer Bars",
+            "Mirror Spectrum",
+            "Waveform",
+            "Radial Energy",
+            "Neon Rings",
+            "Particle Orbit",
+            "Spectrum Glow",
+            "Dual Wave",
+            "Laser Lines",
+            "Star Burst",
+            "Pulse Rings"
         )
 
         val col = column()
@@ -527,7 +547,8 @@ class MainActivity : ComponentActivity() {
                     gravity = Gravity.CENTER
                     typeface = Typeface.DEFAULT_BOLD
                     background = rounded(
-                        if (selected) skin.accent else skin.card, 12
+                        if (selected) skin.accent else skin.card,
+                        12
                     )
                     setPadding(dp(5), dp(12), dp(5), dp(12))
                     isClickable = true
@@ -558,10 +579,12 @@ class MainActivity : ComponentActivity() {
             col.addView(
                 label(
                     "Selected: ${liveStyles[selectedLiveStyle]}",
-                    12f, skin.sub
+                    12f,
+                    skin.sub
                 ),
                 lp(MATCH, WRAP, 8, 12)
             )
+
         } else {
             col.addView(
                 label("DISC & CASSETTE ANIMATIONS", 16f, skin.accent, true),
@@ -604,8 +627,10 @@ class MainActivity : ComponentActivity() {
 
                 card.addView(
                     label(
-                        name, 13f,
-                        if (selected) skin.accent else skin.text, true
+                        name,
+                        13f,
+                        if (selected) skin.accent else skin.text,
+                        true
                     ).apply {
                         gravity = Gravity.CENTER
                         maxLines = 2
@@ -666,14 +691,12 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    // COMPACT HOME PLAYER
-
     private fun buildPlayer(): View {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(skin.card, 16)
-            setPadding(dp(7), dp(5), dp(7), dp(5))
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(skin.card, 18)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
         }
 
         val liveMode = prefs.getBoolean("live_visualization_mode", false)
@@ -693,7 +716,7 @@ class MainActivity : ComponentActivity() {
 
             card.addView(
                 homeLiveVisualizer,
-                LinearLayout.LayoutParams(dp(64), dp(64))
+                LinearLayout.LayoutParams(MATCH, dp(105))
             )
         } else {
             homeLiveVisualizer?.setPlaying(false)
@@ -710,71 +733,62 @@ class MainActivity : ComponentActivity() {
             miniDiscContainer?.addView(
                 miniDeck,
                 FrameLayout.LayoutParams(
-                    dp(58), dp(58), Gravity.CENTER
+                    dp(105), dp(105), Gravity.CENTER
                 )
             )
 
             card.addView(
                 miniDiscContainer,
-                LinearLayout.LayoutParams(dp(64), dp(64))
+                LinearLayout.LayoutParams(MATCH, dp(105))
             )
         }
 
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
         nowTitle = label(
-            "Choose a song", 13f, skin.text, true
+            "Choose a song", 14f, skin.text, true
         ).apply {
+            gravity = Gravity.CENTER
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
         nowArtist = label(
-            "MUSIC PLAYER", 10f, skin.sub
+            "MUSIC PLAYER", 11f, skin.sub
         ).apply {
+            gravity = Gravity.CENTER
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
-        info.addView(nowTitle)
-        info.addView(nowArtist)
-
-        info.setOnClickListener {
-            rememberScreen()
-            openNowPlaying()
-        }
+        card.addView(nowTitle)
+        card.addView(nowArtist)
 
         card.addView(
-            info,
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                setMargins(dp(5), 0, dp(3), 0)
-            }
+            button("OPEN NOW PLAYING") {
+                rememberScreen()
+                openNowPlaying()
+            },
+            lp(MATCH, WRAP, 6, 4)
         )
 
         val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
 
-        bShuffle = control("⇄", 14f) { Engine.toggleShuffle() }
-        val prev = control("⏮", 16f) { Engine.prev() }
-        bPlay = control("▶", 20f) { Engine.toggle() }
-        val next = control("⏭", 16f) { Engine.next() }
-        bRepeat = control("↻", 14f) { Engine.cycleRepeat() }
+        bShuffle = control("⇄", 16f) { Engine.toggleShuffle() }
+        val prev = control("⏮", 18f) { Engine.prev() }
+        bPlay = control("▶", 22f) { Engine.toggle() }
+        val next = control("⏭", 18f) { Engine.next() }
+        bRepeat = control("↻", 16f) { Engine.cycleRepeat() }
+        bFav = control("♡", 19f) {
+            Engine.currentTrack()?.let { Engine.toggleFav(it) }
+        }
 
-        listOf(bShuffle, prev, bPlay, next, bRepeat).forEach {
-            it.setPadding(dp(3), dp(8), dp(3), dp(8))
+        listOf(bShuffle, prev, bPlay, next, bRepeat, bFav).forEach {
             controls.addView(
                 it,
-                LinearLayout.LayoutParams(WRAP, WRAP)
+                LinearLayout.LayoutParams(0, WRAP, 1f)
             )
         }
 
         card.addView(controls)
-
         return card
     }
 
@@ -783,14 +797,13 @@ class MainActivity : ComponentActivity() {
 
         miniDeck?.setPlaying(false)
         homeLiveVisualizer?.setPlaying(false)
-        liveVisualizer?.setPlaying(false)
 
         miniDeck = null
         homeLiveVisualizer = null
         miniDiscContainer = null
 
         root.removeViewAt(2)
-        root.addView(buildPlayer(), lp(MATCH, WRAP, 6))
+        root.addView(buildPlayer(), lp(MATCH, WRAP, 10))
     }
 
     private fun showTab(index: Int) {
@@ -871,7 +884,9 @@ class MainActivity : ComponentActivity() {
 
             groups.keys.sorted().forEach { name ->
                 col.addView(
-                    button("📁  $name  (${groups[name]?.size ?: 0})") {
+                    button(
+                        "📁  $name  (${groups[name]?.size ?: 0})"
+                    ) {
                         rememberScreen()
                         folder = name
                         showTab(1)
@@ -928,9 +943,9 @@ class MainActivity : ComponentActivity() {
         )
 
         row.addView(
-            control(if (Engine.isFav(track)) "♥" else "♡") {
-                Engine.toggleFav(track)
-            }
+            control(
+                if (Engine.isFav(track)) "♥" else "♡"
+            ) { Engine.toggleFav(track) }
         )
 
         row.setOnClickListener {
@@ -1024,189 +1039,602 @@ class MainActivity : ComponentActivity() {
 
         return scroll(col)
     }
-    
-    private fun equalizerView(): View {
+        private fun equalizerView(): View {
         val col = column()
-        col.addView(label("EQUALIZER", 22f, skin.text, true), lp(MATCH, WRAP, 0, 8))
-        col.addView(label("Sound tuning", 13f, skin.sub), lp(MATCH, WRAP, 0, 12))
 
-        val bands = listOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz")
-        bands.forEachIndexed { index, name ->
+        col.addView(
+            label("Audio Effects", 22f, skin.text, true)
+        )
+
+        col.addView(
+            label("Bass Boost", 18f, skin.text, true),
+            lp(MATCH, WRAP, 12, 4)
+        )
+
+        col.addView(
+            button(
+                if (Engine.isBassEnabled())
+                    "Bass Boost: ON" else "Bass Boost: OFF"
+            ) {
+                Engine.toggleBass()
+                showTab(3)
+            },
+            lp(MATCH, WRAP, 0, 4)
+        )
+
+        col.addView(
+            label(
+                if (Engine.bassAvailable())
+                    "Bass effect active"
+                else "Play a song to activate Bass Boost",
+                12f, skin.sub
+            )
+        )
+
+        val bassBar = SeekBar(this).apply {
+            max = 1000
+            progress = Engine.bassValue().coerceIn(0, 1000)
+        }
+
+        bassBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
+                ) {
+                    if (fromUser) Engine.setBassStrength(progress)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            }
+        )
+
+        col.addView(bassBar, lp(MATCH, WRAP, 0, 12))
+
+        col.addView(
+            label("3D Virtualizer", 18f, skin.text, true)
+        )
+
+        col.addView(
+            button(
+                if (Engine.isVirtualizerEnabled())
+                    "3D Virtualizer: ON"
+                else "3D Virtualizer: OFF"
+            ) {
+                Engine.toggleVirtualizer()
+                showTab(3)
+            },
+            lp(MATCH, WRAP, 0, 4)
+        )
+
+        col.addView(
+            label(
+                if (Engine.virtualizerAvailable())
+                    "3D effect active"
+                else "Play a song to activate 3D Virtualizer",
+                12f, skin.sub
+            )
+        )
+
+        val virtualizerBar = SeekBar(this).apply {
+            max = 1000
+            progress = Engine.virtualizerValue().coerceIn(0, 1000)
+        }
+
+        virtualizerBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
+                ) {
+                    if (fromUser) {
+                        Engine.setVirtualizerStrength(progress)
+                    }
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            }
+        )
+
+        col.addView(
+            virtualizerBar,
+            lp(MATCH, WRAP, 0, 14)
+        )
+
+        col.addView(
+            label("Equalizer", 22f, skin.text, true)
+        )
+
+        col.addView(
+            button(
+                if (Engine.isEqEnabled())
+                    "Equalizer: ON" else "Equalizer: OFF"
+            ) {
+                Engine.toggleEq()
+                showTab(3)
+            },
+            lp(MATCH, WRAP, 0, 12)
+        )
+
+        if (!Engine.eqAvailable() || Engine.eqBands() == 0) {
+            col.addView(
+                label(
+                    "Play a song to activate the equalizer.",
+                    14f, skin.sub
+                )
+            )
+            return scroll(col)
+        }
+
+        col.addView(
+            button("＋  SAVE MY EQ PRESET") {
+                showSavePresetDialog()
+            },
+            lp(MATCH, WRAP, 0, 12)
+        )
+
+        col.addView(
+            label("Presets", 17f, skin.text, true),
+            lp(MATCH, WRAP, 0, 8)
+        )
+
+        val presetNames = Engine.eqPresetNames()
+
+        presetNames.forEachIndexed { index, name ->
+            val custom = name.startsWith("★ ")
+            val cleanName = if (custom) {
+                name.removePrefix("★ ")
+            } else name
+
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(12, 8, 12, 8)
-                background = rounded(skin.panel, 14)
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
             }
-            row.addView(label(name, 14f, skin.text, true), lp(MATCH, WRAP))
+
+            row.addView(
+                button(name) {
+                    if (custom) {
+                        val loaded = Engine.loadEqPreset(cleanName)
+                        Toast.makeText(
+                            this,
+                            if (loaded) "Preset loaded"
+                            else "Preset not found",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Engine.usePreset(index)
+                    }
+
+                    showTab(3)
+                },
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+
+            if (custom) {
+                row.addView(
+                    button("✕") {
+                        AlertDialog.Builder(this)
+                            .setTitle("Delete preset?")
+                            .setMessage(cleanName)
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete") { _, _ ->
+                                Engine.deleteEqPreset(cleanName)
+                                showTab(3)
+                            }.show()
+                    }
+                )
+            }
+
+            col.addView(row, lp(MATCH, WRAP, 0, 6))
+        }
+
+        col.addView(
+            label("10-Band Equalizer", 20f, skin.text, true),
+            lp(MATCH, WRAP, 16, 8)
+        )
+
+        val range = Engine.eqRange()
+
+        for (i in 0 until Engine.eqBands()) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            row.addView(
+                label("${Engine.eqHz(i)} Hz", 12f, skin.sub),
+                LinearLayout.LayoutParams(dp(65), WRAP)
+            )
+
             val seek = SeekBar(this).apply {
-                max = 100
-                progress = 50
-                progressTintList = android.content.res.ColorStateList.valueOf(skin.accent)
-                thumbTintList = android.content.res.ColorStateList.valueOf(skin.accent)
+                max = range[1] - range[0]
+                progress = (Engine.eqLevel(i) - range[0])
+                    .coerceIn(0, max)
             }
-            row.addView(seek, lp(MATCH, WRAP))
+
+            seek.setOnSeekBarChangeListener(
+                object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(
+                        seekBar: SeekBar?, progress: Int, fromUser: Boolean
+                    ) {
+                        if (fromUser) {
+                            Engine.setEqBand(i, progress + range[0])
+                        }
+                    }
+
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                }
+            )
+
+            row.addView(
+                seek,
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+
             col.addView(row, lp(MATCH, WRAP, 0, 5))
         }
 
-        val presets = listOf("Normal", "Bass", "Treble", "Rock", "Pop", "Classical")
-        val presetRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        presets.forEach { preset ->
-            val b = button(preset)
-            b.setOnClickListener {
-                Toast.makeText(this, "$preset preset selected", Toast.LENGTH_SHORT).show()
-            }
-            presetRow.addView(b, LinearLayout.LayoutParams(WRAP, WRAP).apply {
-                setMargins(3, 5, 3, 5)
-            })
-        }
-        col.addView(presetRow, lp(MATCH, WRAP, 0, 10))
-        return scroll(col)
-    }
-
-    private fun settingsView(): View {
-        val col = column()
-        col.addView(label("SETTINGS", 22f, skin.text, true), lp(MATCH, WRAP, 0, 12))
-
-        val options = listOf(
-            "Theme" to "Choose player appearance",
-            "Visualization" to "DISC, CASSETTE and LIVE styles",
-            "Equalizer" to "Adjust sound frequencies",
-            "About" to "MUSIC PLAYER"
+        col.addView(
+            button("RESET EQ") {
+                Engine.resetEq()
+                showTab(3)
+            },
+            lp(MATCH, WRAP, 12, 10)
         )
 
-        options.forEach { item ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(16, 14, 16, 14)
-                background = rounded(skin.panel, 14)
-                isClickable = true
-                isFocusable = true
-            }
-            card.addView(label(item.first, 16f, skin.text, true), lp(MATCH, WRAP))
-            card.addView(label(item.second, 12f, skin.sub), lp(MATCH, WRAP, 0, 4))
-            card.setOnClickListener {
-                when (item.first) {
-                    "Theme" -> showThemeChooser()
-                    "Visualization" -> showVisualization()
-                    "Equalizer" -> showTab(3)
-                    "About" -> AlertDialog.Builder(this)
-                        .setTitle("MUSIC PLAYER")
-                        .setMessage("Created by Raju")
-                        .setPositiveButton("OK", null)
-                        .show()
-                }
-            }
-            col.addView(card, lp(MATCH, WRAP, 0, 6))
-        }
         return scroll(col)
     }
 
-    private fun showThemeChooser() {
-        val names = SKINS.map { it.name }.toTypedArray()
+    private fun showSavePresetDialog() {
+        val input = EditText(this).apply {
+            hint = "Preset name"
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+
         AlertDialog.Builder(this)
-            .setTitle("Choose Theme")
-            .setItems(names) { _, which ->
-                skin = SKINS[which]
-                showTab(currentTab)
-            }
-            .show()
+            .setTitle("Save EQ Preset")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim()
+
+                if (name.isNotEmpty()) {
+                    val saved = Engine.saveEqPreset(name)
+
+                    Toast.makeText(
+                        this,
+                        if (saved) "Preset saved"
+                        else "Invalid preset name",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    showTab(3)
+                }
+            }.show()
+    }
+
+    private fun themeView(): View {
+        val col = column()
+
+        col.addView(
+            label("Appearance", 22f, skin.text, true),
+            lp(MATCH, WRAP, 0, 12)
+        )
+
+        col.addView(
+            label("Choose your player theme", 14f, skin.sub),
+            lp(MATCH, WRAP, 0, 8)
+        )
+
+        SKINS.forEachIndexed { index, item ->
+            col.addView(
+                button(item.name) {
+                    skin = item
+                    prefs.edit().putInt("skin", index).apply()
+                    buildUi()
+                    showTab(4)
+                },
+                lp(MATCH, WRAP, 0, 8)
+            )
+        }
+
+        col.addView(
+            label("Disc / Deck Animation", 20f, skin.text, true),
+            lp(MATCH, WRAP, 18, 10)
+        )
+
+        miniStyles.forEachIndexed { index, name ->
+            col.addView(
+                button(
+                    if (miniAnimationStyle == index)
+                        "✓  $name" else name
+                ) {
+                    miniAnimationStyle = index
+                    prefs.edit()
+                        .putInt("mini_animation_style", index)
+                        .apply()
+                    applyMiniDiscStyle()
+                    refreshHomePlayer()
+                    showTab(4)
+                },
+                lp(MATCH, WRAP, 0, 8)
+            )
+        }
+
+        return scroll(col)
+    }
+
+    private fun applyMiniDiscStyle() {
+        miniDeck?.setStyle(miniAnimationStyle)
+        largeDeck?.setStyle(miniAnimationStyle)
+    }
+
+    private fun artwork(track: Track): Bitmap? {
+        return try {
+            val retriever = MediaMetadataRetriever()
+            retriever.setDataSource(this, track.uri)
+            val bytes = retriever.embeddedPicture
+            retriever.release()
+
+            if (bytes != null) {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun openNowPlaying() {
+        val track = Engine.currentTrack() ?: return
+
+        showingLibrary = false
+        showingNowPlaying = true
+        displayedUri = track.uri.toString()
+        detailSeek = null
+
+        content.removeAllViews()
+
+        content.addView(
+            nowPlayingView(track),
+            FrameLayout.LayoutParams(MATCH, MATCH)
+        )
+
+        syncDiscAnimation()
+        refresh()
     }
 
     private fun nowPlayingView(track: Track): View {
-        val col = column()
-        col.gravity = Gravity.CENTER_HORIZONTAL
-        col.setPadding(18, 18, 18, 18)
-
-        col.addView(label("NOW PLAYING", 18f, skin.text, true), lp(MATCH, WRAP, 0, 16))
-
-        val art = FrameLayout(this).apply {
-            background = rounded(skin.panel, 20)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(10), dp(10), dp(10), dp(12))
         }
-        val disc = DeckAnimationView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(220), dp(220), Gravity.CENTER)
-        }
-        art.addView(disc)
-        col.addView(art, lp(MATCH, 250, 0, 18))
 
-        col.addView(label(track.title, 20f, skin.text, true), lp(MATCH, WRAP, 0, 5))
-        col.addView(label(track.artist, 13f, skin.sub), lp(MATCH, WRAP, 0, 14))
-
-        val seek = SeekBar(this).apply {
-            max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(skin.accent)
-            thumbTintList = android.content.res.ColorStateList.valueOf(skin.accent)
+        detailTitle = label(
+            track.title, 20f, skin.text, true
+        ).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
         }
-        col.addView(seek, lp(MATCH, WRAP, 0, 4))
+
+        detailArtist = label(
+            track.artist, 14f, skin.sub
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+
+        col.addView(detailTitle, lp(MATCH, WRAP, 8, 4))
+        col.addView(detailArtist, lp(MATCH, WRAP, 0, 8))
+
+        largeDeck = DeckAnimationView(this).apply {
+            setStyle(miniAnimationStyle)
+            setArtwork(artwork(track))
+            setPlaying(Engine.isPlaying)
+        }
+
+        col.addView(
+            largeDeck,
+            LinearLayout.LayoutParams(dp(270), dp(270)).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(8)
+                bottomMargin = dp(12)
+            }
+        )
+
+        detailSeek = SeekBar(this).apply {
+            max = Engine.duration().coerceAtLeast(1)
+            progress = Engine.position().coerceIn(0, max)
+        }
+
+        detailSeek?.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
+                ) {
+                    if (fromUser) timeCurrent?.text = formatTime(progress)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                    dragging = true
+                }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    dragging = false
+                    seekBar?.let { Engine.seekTo(it.progress) }
+                }
+            }
+        )
+
+        col.addView(detailSeek, lp(MATCH, WRAP, 4, 0))
+
+        val times = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        timeCurrent = label("0:00", 12f, skin.sub)
+        timeTotal = label(
+            formatTime(Engine.duration()), 12f, skin.sub
+        )
+
+        times.addView(
+            timeCurrent,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        times.addView(timeTotal)
+        col.addView(times)
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            orientation = LinearLayout.HORIZONTAL
         }
-        listOf("⏮", "▶", "⏭").forEach { symbol ->
-            val b = button(symbol)
-            controls.addView(b, lp(64, 54, 5))
-            b.setOnClickListener {
-                when (symbol) {
-                    "▶" -> {
-                        if (Engine.isPlaying()) Engine.pause() else Engine.resume()
-                    }
-                    "⏮" -> playPrevious()
-                    "⏭" -> playNext()
-                }
-            }
+
+        detailShuffle = control("⇄", 22f) {
+            Engine.toggleShuffle()
         }
-        col.addView(controls, lp(MATCH, WRAP, 0, 14))
+
+        val previous = control("⏮", 28f) { Engine.prev() }
+
+        detailPlay = control(
+            if (Engine.isPlaying) "Ⅱ" else "▶", 36f
+        ) { Engine.toggle() }
+
+        val next = control("⏭", 28f) { Engine.next() }
+
+        detailRepeat = control("↻", 22f) {
+            Engine.cycleRepeat()
+        }
+
+        listOf(
+            detailShuffle, previous, detailPlay, next, detailRepeat
+        ).forEach {
+            controls.addView(
+                it,
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+        }
+
+        col.addView(controls, lp(MATCH, WRAP, 12, 4))
+
+        detailFav = button(
+            if (Engine.isFav(track))
+                "♥  Added to Favorites"
+            else "♡  Add to Favorites"
+        ) {
+            Engine.currentTrack()?.let { Engine.toggleFav(it) }
+            refresh()
+        }
+
+        col.addView(detailFav, lp(MATCH, WRAP, 8, 0))
+
         return scroll(col)
     }
 
     private fun formatTime(ms: Int): String {
         val total = (ms / 1000).coerceAtLeast(0)
-        return String.format(
-            java.util.Locale.getDefault(),
-            "%d:%02d",
-            total / 60,
-            total % 60
-        )
+        return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
     }
 
     private fun closeNowPlaying() {
         showingNowPlaying = false
-        showTab(currentTab)
+        displayedUri = null
+        detailSeek = null
+        timeCurrent = null
+        timeTotal = null
+        largeDeck = null
+        showTab(tab)
     }
 
     private fun syncDiscAnimation() {
-        if (::homeLiveVisualizer.isInitialized) {
-            homeLiveVisualizer.setPlaying(Engine.isPlaying())
-        }
+        val playing = Engine.isPlaying
+        largeDeck?.setPlaying(playing)
+        miniDeck?.setPlaying(playing)
     }
 
     private val ticker = object : Runnable {
         override fun run() {
+            liveVisualizer?.setAudioSessionId(Engine.audioSessionId())
+            liveVisualizer?.setPlaying(Engine.isPlaying)
+
+            homeLiveVisualizer?.setAudioSessionId(Engine.audioSessionId())
+            homeLiveVisualizer?.setPlaying(Engine.isPlaying)
+
             if (showingNowPlaying) {
                 val seek = detailSeek
-                if (seek != null && Engine.duration() > 0) {
-                    seek.progress =
-                        (Engine.currentPosition().toFloat() /
-                            Engine.duration() * 1000).toInt()
+
+                if (seek != null && !dragging) {
+                    val duration = Engine.duration().coerceAtLeast(1)
+                    val position = Engine.position().coerceIn(0, duration)
+
+                    seek.max = duration
+                    seek.progress = position
+                    timeCurrent?.text = formatTime(position)
+                    timeTotal?.text = formatTime(duration)
                 }
             }
 
-            if (showingLibrary.not() && showingNowPlaying.not()) {
-                syncDiscAnimation()
-            }
-
-            ui.postDelayed(this, 500)
+            syncDiscAnimation()
+            refresh()
+            ui.postDelayed(this, 400)
         }
     }
 
-    private fun refreshHomePlayer() {
-        if (content.childCount > 2) {
-            content.removeViewAt(2)
-        }
-        content.addView(buildPlayer(), lp(MATCH, WRAP, 6))
-    }
+    private fun refresh() {
+        if (!::nowTitle.isInitialized) return
 
+        val track = Engine.currentTrack()
+        val currentUri = track?.uri?.toString()
+
+        if (currentUri != miniDisplayedUri) {
+            miniDisplayedUri = currentUri
+            val cover = track?.let { artwork(it) }
+            miniDeck?.setArtwork(cover)
+            largeDeck?.setArtwork(cover)
+        }
+
+        nowTitle.text = track?.title ?: "Choose a song"
+        nowArtist.text = track?.artist ?: "MUSIC PLAYER"
+        bPlay.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+
+        bShuffle.setTextColor(
+            if (Engine.shuffle) skin.accent else skin.text
+        )
+
+        bRepeat.text = when (Engine.repeat) {
+            1 -> "🔁"
+            2 -> "🔂"
+            else -> "↻"
+        }
+
+        bFav.text = if (Engine.isFav(track)) "♥" else "♡"
+
+        if (showingNowPlaying && currentUri != displayedUri) {
+            if (track != null) openNowPlaying()
+            else closeNowPlaying()
+            return
+        }
+
+        detailTitle?.text = track?.title ?: "Choose a song"
+        detailArtist?.text = track?.artist ?: ""
+
+        detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+
+        detailFav?.text = if (Engine.isFav(track)) {
+            "♥  Added to Favorites"
+        } else {
+            "♡  Add to Favorites"
+        }
+
+        detailShuffle?.setTextColor(
+            if (Engine.shuffle) skin.accent else skin.text
+        )
+
+        detailRepeat?.text = when (Engine.repeat) {
+            1 -> "🔁"
+            2 -> "🔂"
+            else -> "↻"
+        }
+
+        syncDiscAnimation()
+    }
 }
