@@ -1,4 +1,3 @@
-
 package com.raju.bassplayer
 
 import android.content.Context
@@ -18,7 +17,10 @@ class LiveVisualizerView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var visualizer: Visualizer? = null
     private var sessionId = 0
+    private var activeSession = -1
     private var playing = false
+    private var fallbackTried = false
+    private var silentFrames = 0
     private var style = 0
 
     private val levels = FloatArray(64)
@@ -36,25 +38,39 @@ class LiveVisualizerView(context: Context) : View(context) {
     fun setAudioSessionId(id: Int) {
         if (id <= 0 || id == sessionId) return
         sessionId = id
-        if (playing) startCapture()
+        if (playing && activeSession != id) {
+            fallbackTried = false
+            silentFrames = 0
+            startCapture(id)
+        }
     }
 
     fun setPlaying(value: Boolean) {
         if (playing == value) return
         playing = value
-        if (value) startCapture() else stopCapture()
+
+        if (value) {
+            fallbackTried = false
+            silentFrames = 0
+            startCapture(if (sessionId > 0) sessionId else 0)
+        } else {
+            stopCapture()
+            synchronized(lock) { levels.fill(0f) }
+            invalidate()
+        }
     }
 
-    private fun startCapture() {
-        if (!playing || sessionId <= 0) return
+    private fun startCapture(id: Int) {
+        if (!playing) return
         stopCapture()
 
         try {
-            val capture = Visualizer(sessionId)
+            val capture = Visualizer(id)
             capture.captureSize = Visualizer.getCaptureSizeRange()[1]
 
             capture.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
+
                     override fun onWaveFormDataCapture(
                         visualizer: Visualizer?,
                         waveform: ByteArray?,
@@ -68,6 +84,8 @@ class LiveVisualizerView(context: Context) : View(context) {
                     ) {
                         if (fft == null || fft.size < 4) return
 
+                        var peak = 0f
+
                         synchronized(lock) {
                             for (i in levels.indices) {
                                 val index = 2 + i * 2
@@ -75,16 +93,33 @@ class LiveVisualizerView(context: Context) : View(context) {
 
                                 val real = fft[index].toInt()
                                 val imaginary = fft[index + 1].toInt()
+
                                 val magnitude = sqrt(
                                     (real * real + imaginary * imaginary).toFloat()
                                 )
 
-                                val value = (magnitude / 18f).coerceIn(0f, 1f)
+                                val value = (magnitude / 18f)
+                                    .coerceIn(0f, 1f)
+
+                                if (value > peak) peak = value
+
                                 levels[i] = (
                                     levels[i] * 0.35f + value * 0.65f
                                 ).coerceIn(0f, 1f)
                             }
                         }
+
+                        if (id != 0 && peak < 0.015f) {
+                            silentFrames++
+                            if (silentFrames >= 12 && !fallbackTried) {
+                                fallbackTried = true
+                                post { startCapture(0) }
+                                return
+                            }
+                        } else if (peak >= 0.015f) {
+                            silentFrames = 0
+                        }
+
                         postInvalidate()
                     }
                 },
@@ -95,8 +130,16 @@ class LiveVisualizerView(context: Context) : View(context) {
 
             capture.enabled = true
             visualizer = capture
+            activeSession = id
+
         } catch (_: Exception) {
             visualizer = null
+            activeSession = -1
+
+            if (id != 0 && !fallbackTried) {
+                fallbackTried = true
+                post { startCapture(0) }
+            }
         }
     }
 
@@ -105,7 +148,9 @@ class LiveVisualizerView(context: Context) : View(context) {
             visualizer?.enabled = false
             visualizer?.release()
         } catch (_: Exception) {}
+
         visualizer = null
+        activeSession = -1
     }
 
     private fun line(
@@ -141,25 +186,19 @@ class LiveVisualizerView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         val radius = minOf(cx, cy) * 0.48f
-
         val values = synchronized(lock) { levels.copyOf() }
         val count = values.size
-
-        paint.style = Paint.Style.FILL
 
         when (style) {
             0 -> {
                 for (i in 0 until count) {
                     val a = (i * 360f / count - 90f) * PI.toFloat() / 180f
                     val len = 5f + values[i] * radius * 0.75f
-                    line(
-                        canvas,
-                        cx + cos(a) * radius,
-                        cy + sin(a) * radius,
+                    line(canvas,
+                        cx + cos(a) * radius, cy + sin(a) * radius,
                         cx + cos(a) * (radius + len),
                         cy + sin(a) * (radius + len),
-                        if (i % 2 == 0) cyan else purple
-                    )
+                        if (i % 2 == 0) cyan else purple)
                 }
             }
 
@@ -169,11 +208,11 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val h = 8f + values[i] * height * 0.65f
                     val x = i * gap + gap * 0.2f
                     val barW = gap * 0.6f
-
                     val top = if (style == 2) cy - h / 2f else height - h
                     val bottom = if (style == 2) cy + h / 2f else height.toFloat()
 
                     paint.color = if (i % 2 == 0) cyan else purple
+                    paint.style = Paint.Style.FILL
                     canvas.drawRoundRect(
                         x, top, x + barW, bottom,
                         barW / 2f, barW / 2f, paint
@@ -188,24 +227,28 @@ class LiveVisualizerView(context: Context) : View(context) {
 
             3, 8 -> {
                 val path = Path()
+                val mirror = Path()
+
                 for (i in 0 until count) {
                     val x = i * width.toFloat() / (count - 1)
                     val y = cy - (values[i] - 0.25f) * height * 0.9f
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    val y2 = cy + (values[i] - 0.25f) * height * 0.9f
+
+                    if (i == 0) {
+                        path.moveTo(x, y)
+                        mirror.moveTo(x, y2)
+                    } else {
+                        path.lineTo(x, y)
+                        mirror.lineTo(x, y2)
+                    }
                 }
-                paint.color = if (style == 3) cyan else purple
+
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 4f
-                paint.strokeCap = Paint.Cap.ROUND
+                paint.color = if (style == 3) cyan else purple
                 canvas.drawPath(path, paint)
 
                 if (style == 8) {
-                    val mirror = Path()
-                    for (i in 0 until count) {
-                        val x = i * width.toFloat() / (count - 1)
-                        val y = cy + (values[i] - 0.25f) * height * 0.9f
-                        if (i == 0) mirror.moveTo(x, y) else mirror.lineTo(x, y)
-                    }
                     paint.color = cyan
                     canvas.drawPath(mirror, paint)
                 }
@@ -216,17 +259,14 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val a = (i * 360f / count - 90f) * PI.toFloat() / 180f
                     val len = 8f + values[i] * radius * 0.9f
                     val inner = if (style == 4) radius * 0.25f else radius * 0.55f
-                    line(
-                        canvas,
-                        cx + cos(a) * inner,
-                        cy + sin(a) * inner,
+
+                    line(canvas,
+                        cx + cos(a) * inner, cy + sin(a) * inner,
                         cx + cos(a) * (inner + len),
                         cy + sin(a) * (inner + len),
-                        if (i % 2 == 0) cyan else purple,
-                        3.5f
-                    )
+                        if (i % 2 == 0) cyan else purple, 3.5f)
                 }
-                circle(canvas, cx, cy, radius * 0.2f, purple, 3f)
+                circle(canvas, cx, cy, radius * 0.2f, purple)
             }
 
             5, 11 -> {
@@ -234,11 +274,9 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val energy = values[(i * 9) % count]
                     val r = radius * (0.25f + i * 0.13f) +
                         energy * radius * 0.18f
-                    circle(
-                        canvas, cx, cy, r,
+                    circle(canvas, cx, cy, r,
                         if (i % 2 == 0) cyan else purple,
-                        if (style == 5) 3f else 5f
-                    )
+                        if (style == 5) 3f else 5f)
                 }
             }
 
@@ -246,6 +284,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                 for (i in 0 until count) {
                     val a = (i * 360f / count - 90f) * PI.toFloat() / 180f
                     val r = radius * (0.55f + values[i] * 0.55f)
+                    paint.style = Paint.Style.FILL
                     paint.color = if (i % 2 == 0) cyan else purple
                     canvas.drawCircle(
                         cx + cos(a) * r,
@@ -261,13 +300,9 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val v = values[i * 7]
                     val y = (i + 1) * height / 9f
                     val w = width * (0.15f + v * 0.8f)
-                    line(
-                        canvas,
-                        cx - w / 2f, y,
+                    line(canvas, cx - w / 2f, y,
                         cx + w / 2f, y,
-                        if (i % 2 == 0) cyan else purple,
-                        6f
-                    )
+                        if (i % 2 == 0) cyan else purple, 6f)
                 }
             }
         }
