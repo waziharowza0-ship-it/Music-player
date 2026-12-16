@@ -46,7 +46,6 @@ class MainActivity : ComponentActivity() {
     private var displayedUri: String? = null
     private var showingLibrary = false
 
-    // GLOBAL BACK NAVIGATION
     private data class ScreenState(
         val tab: Int,
         val folder: String?,
@@ -79,7 +78,6 @@ class MainActivity : ComponentActivity() {
 
         val previous = screenHistory.removeLast()
         restoringScreen = true
-
         folder = previous.folder
 
         when {
@@ -88,14 +86,8 @@ class MainActivity : ComponentActivity() {
                 showingNowPlaying = false
                 openNowPlaying()
             }
-
-            previous.library -> {
-                showLibrary()
-            }
-
-            else -> {
-                showTab(previous.tab)
-            }
+            previous.library -> showLibrary()
+            else -> showTab(previous.tab)
         }
 
         restoringScreen = false
@@ -109,8 +101,18 @@ class MainActivity : ComponentActivity() {
     private var miniAnimationStyle = 0
 
     private val miniStyles = listOf(
-        "Vinyl Disc", "CD Disc", "Cassette",
-        "Reel Tape", "Neon Disc"
+        "Vinyl Disc",
+        "Mirror CD",
+        "Cassette",
+        "Reel Tape",
+        "Neon Disc",
+        "Aurora Disc",
+        "Hologram Disc",
+        "Pulse Ring Disc",
+        "Rainbow Disc",
+        "Galaxy Disc",
+        "Crystal Disc",
+        "Minimal Disc"
     )
 
     private var detailSeek: SeekBar? = null
@@ -194,7 +196,7 @@ class MainActivity : ComponentActivity() {
 
         miniAnimationStyle = prefs.getInt(
             "mini_animation_style", 0
-        ).coerceIn(0, 4)
+        ).coerceIn(0, 11)
 
         buildUi()
         Engine.addListener(listener)
@@ -276,8 +278,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    // MAIN SCREEN
 
     private fun buildUi() {
         root = LinearLayout(this).apply {
@@ -376,8 +376,6 @@ class MainActivity : ComponentActivity() {
         popup.show()
     }
 
-    // MUSIC LIBRARY
-
     private fun showLibrary() {
         showingLibrary = true
         showingNowPlaying = false
@@ -421,7 +419,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    // VISUALIZATION
+    // VISUALIZATION STUDIO
 
     private fun showVisualization() {
         showingLibrary = false
@@ -474,8 +472,6 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
     }
-
-    // MINI PLAYER
 
     private fun buildPlayer(): View {
         val card = LinearLayout(this).apply {
@@ -548,9 +544,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val prev = control("⏮", 18f) { Engine.prev() }
-
         bPlay = control("▶", 22f) { Engine.toggle() }
-
         val next = control("⏭", 18f) { Engine.next() }
 
         bRepeat = control("↻", 16f) {
@@ -572,12 +566,9 @@ class MainActivity : ComponentActivity() {
         return card
     }
 
-    // LIBRARY TABS
-
     private fun showTab(index: Int) {
         tab = index
         showingLibrary = false
-
         showingNowPlaying = false
         displayedUri = null
         detailSeek = null
@@ -615,8 +606,6 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 0, 0, dp(10))
         }
 
-    // SONGS
-
     private fun songsView(): View {
         val col = column()
 
@@ -645,8 +634,6 @@ class MainActivity : ComponentActivity() {
 
         return scroll(col)
     }
-
-    // FOLDERS
 
     private fun foldersView(): View {
         val col = column()
@@ -689,8 +676,6 @@ class MainActivity : ComponentActivity() {
 
         return scroll(col)
     }
-
-    // SONG ROW
 
     private fun songRow(
         track: Track,
@@ -795,8 +780,6 @@ class MainActivity : ComponentActivity() {
             }.show()
     }
 
-    // FAVORITES
-
     private fun favoritesView(): View {
         val col = column()
         val favorites = Engine.favTracks()
@@ -815,8 +798,6 @@ class MainActivity : ComponentActivity() {
 
         return scroll(col)
     }
-
-    // EQUALIZER
 
     private fun equalizerView(): View {
         val col = column()
@@ -1093,8 +1074,6 @@ class MainActivity : ComponentActivity() {
             }.show()
     }
 
-    // THEME
-
     private fun themeView(): View {
         val col = column()
 
@@ -1150,8 +1129,6 @@ class MainActivity : ComponentActivity() {
         largeDeck?.setStyle(miniAnimationStyle)
     }
 
-    // ALBUM ART
-
     private fun artwork(track: Track): Bitmap? {
         return try {
             val retriever = MediaMetadataRetriever()
@@ -1166,8 +1143,6 @@ class MainActivity : ComponentActivity() {
             null
         }
     }
-
-    // NOW PLAYING
 
     private fun openNowPlaying() {
         val track = Engine.currentTrack() ?: return
@@ -1356,8 +1331,6 @@ class MainActivity : ComponentActivity() {
             ui.postDelayed(this, 400)
         }
     }
-
-    // REFRESH
 
     private fun refresh() {
         if (!::nowTitle.isInitialized) return
