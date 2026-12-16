@@ -243,26 +243,31 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun askPermissions() {
-        val permissions = mutableListOf<String>()
+    val permissions = mutableListOf<String>()
 
-        permissions.add(
-            if (Build.VERSION.SDK_INT >= 33)
-                Manifest.permission.READ_MEDIA_AUDIO
-            else Manifest.permission.READ_EXTERNAL_STORAGE
-        )
+    permissions.add(
+        if (Build.VERSION.SDK_INT >= 33)
+            Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+    )
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
+    permissions.add(Manifest.permission.RECORD_AUDIO)
 
-        val missing = permissions.filter {
-            ContextCompat.checkSelfPermission(this, it) !=
-                PackageManager.PERMISSION_GRANTED
-        }
-
-        if (missing.isEmpty()) scan()
-        else permissionLauncher.launch(missing.toTypedArray())
+    if (Build.VERSION.SDK_INT >= 33) {
+        permissions.add(Manifest.permission.POST_NOTIFICATIONS)
     }
+
+    val missing = permissions.filter {
+        ContextCompat.checkSelfPermission(this, it) !=
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    if (missing.isEmpty()) {
+        scan()
+    } else {
+        permissionLauncher.launch(missing.toTypedArray())
+    }
+}
 
     private fun scan() {
         Engine.scan {
