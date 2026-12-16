@@ -760,8 +760,16 @@ class MainActivity : ComponentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
+        val modeDebug = label(
+            if (liveMode) "DEBUG: LIVE MODE" else "DEBUG: DISC MODE",
+            8f,
+            if (liveMode) skin.accent else skin.sub,
+            true
+        )
+
         info.addView(nowTitle)
         info.addView(nowArtist)
+        info.addView(modeDebug)
 
         info.setOnClickListener {
             rememberScreen()
@@ -1040,6 +1048,8 @@ class MainActivity : ComponentActivity() {
                         this, track.folder, Toast.LENGTH_SHORT
                     ).show()
 
+                    ).show()
+
                     4 -> {
                         Engine.toggleFav(track)
                         refresh()
@@ -1298,6 +1308,8 @@ class MainActivity : ComponentActivity() {
             row.addView(
                 seek,
                 LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+
             )
 
             col.addView(row, lp(MATCH, WRAP, 0, 5))
