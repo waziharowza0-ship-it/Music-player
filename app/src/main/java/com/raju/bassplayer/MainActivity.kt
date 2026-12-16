@@ -676,19 +676,29 @@ private fun showVisualization() {
     )
 }
 
-    private fun buildPlayer(): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(skin.card, 18)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+private fun buildPlayer(): View {
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = rounded(skin.card, 18)
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+    }
+
+    val liveMode = prefs.getBoolean("live_visualization_mode", false)
+
+    if (liveMode) {
+        liveVisualizer = LiveVisualizerView(this).apply {
+            setStyle(prefs.getInt("live_visualizer_style", 0))
+            setAudioSessionId(Engine.audioSessionId())
+            setPlaying(Engine.isPlaying)
         }
 
-        miniDiscContainer = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                dp(76), dp(76)
-            ).apply { rightMargin = dp(10) }
-        }
+        card.addView(
+            liveVisualizer,
+            LinearLayout.LayoutParams(MATCH, dp(190))
+        )
+    } else {
+        miniDiscContainer = FrameLayout(this)
 
         miniDeck = DeckAnimationView(this).apply {
             setStyle(miniAnimationStyle)
@@ -698,76 +708,60 @@ private fun showVisualization() {
 
         miniDiscContainer?.addView(
             miniDeck,
-            FrameLayout.LayoutParams(MATCH, MATCH)
+            FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER)
         )
-
-        card.addView(miniDiscContainer)
-
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
 
         card.addView(
-            info,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            miniDiscContainer,
+            LinearLayout.LayoutParams(MATCH, dp(190))
         )
-
-        nowTitle = label(
-            "Choose a song", 14f, skin.text, true
-        ).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-
-        nowArtist = label(
-            "MUSIC PLAYER", 11f, skin.sub
-        ).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-
-        info.addView(nowTitle)
-        info.addView(nowArtist)
-
-        info.addView(
-            button("OPEN NOW PLAYING") {
-                rememberScreen()
-                openNowPlaying()
-            },
-            lp(MATCH, WRAP, 6, 4)
-        )
-
-        val controls = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-        }
-
-        bShuffle = control("⇄", 16f) {
-            Engine.toggleShuffle()
-        }
-
-        val prev = control("⏮", 18f) { Engine.prev() }
-        bPlay = control("▶", 22f) { Engine.toggle() }
-        val next = control("⏭", 18f) { Engine.next() }
-
-        bRepeat = control("↻", 16f) {
-            Engine.cycleRepeat()
-        }
-
-        bFav = control("♡", 19f) {
-            Engine.currentTrack()?.let { Engine.toggleFav(it) }
-        }
-
-        listOf(bShuffle, prev, bPlay, next, bRepeat, bFav).forEach {
-            controls.addView(
-                it,
-                LinearLayout.LayoutParams(0, WRAP, 1f)
-            )
-        }
-
-        info.addView(controls)
-        return card
     }
+
+    nowTitle = label(
+        "Choose a song", 14f, skin.text, true
+    ).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+    }
+
+    nowArtist = label(
+        "MUSIC PLAYER", 11f, skin.sub
+    ).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+    }
+
+    card.addView(nowTitle)
+    card.addView(nowArtist)
+
+    card.addView(
+        button("OPEN NOW PLAYING") {
+            rememberScreen()
+            openNowPlaying()
+        },
+        lp(MATCH, WRAP, 6, 4)
+    )
+
+    val controls = LinearLayout(this).apply {
+        gravity = Gravity.CENTER
+    }
+
+    bShuffle = control("⇄", 16f) { Engine.toggleShuffle() }
+    val prev = control("⏮", 18f) { Engine.prev() }
+    bPlay = control("▶", 22f) { Engine.toggle() }
+    val next = control("⏭", 18f) { Engine.next() }
+    bRepeat = control("↻", 16f) { Engine.cycleRepeat() }
+    bFav = control("♡", 19f) {
+        Engine.currentTrack()?.let { Engine.toggleFav(it) }
+    }
+
+    listOf(bShuffle, prev, bPlay, next, bRepeat, bFav).forEach {
+        controls.addView(it, LinearLayout.LayoutParams(0, WRAP, 1f))
+    }
+
+    card.addView(controls)
+    return card
+}
 
     private fun showTab(index: Int) {
         tab = index
