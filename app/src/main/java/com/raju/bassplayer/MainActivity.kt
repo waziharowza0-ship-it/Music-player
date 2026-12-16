@@ -1048,8 +1048,6 @@ class MainActivity : ComponentActivity() {
                         this, track.folder, Toast.LENGTH_SHORT
                     ).show()
 
-                    ).show()
-
                     4 -> {
                         Engine.toggleFav(track)
                         refresh()
@@ -1308,8 +1306,6 @@ class MainActivity : ComponentActivity() {
             row.addView(
                 seek,
                 LinearLayout.LayoutParams(0, WRAP, 1f)
-            )
-
             )
 
             col.addView(row, lp(MATCH, WRAP, 0, 5))
