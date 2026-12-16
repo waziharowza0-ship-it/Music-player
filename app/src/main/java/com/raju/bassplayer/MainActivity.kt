@@ -425,52 +425,65 @@ class MainActivity : ComponentActivity() {
         showingLibrary = false
         showingNowPlaying = false
         content.removeAllViews()
-
         val col = column()
-
-        col.addView(
-            label("VISUALIZATION STUDIO", 22f, skin.text, true),
-            lp(MATCH, WRAP, 0, 14)
-        )
-
-        col.addView(
-            label(
-                "Choose your disc animation style",
-                13f, skin.sub
-            ),
-            lp(MATCH, WRAP, 0, 12)
-        )
-
-        miniStyles.forEachIndexed { index, name ->
-            col.addView(
-                button(
-                    if (miniAnimationStyle == index)
-                        "✓  $name"
-                    else name
-                ) {
-                    miniAnimationStyle = index
-                    prefs.edit()
-                        .putInt("mini_animation_style", index)
-                        .apply()
-                    applyMiniDiscStyle()
-                    showVisualization()
-                },
-                lp(MATCH, WRAP, 0, 9)
-            )
+        col.addView(label("VISUALIZATION STUDIO", 22f, skin.text, true), lp(MATCH, WRAP, 0, 6))
+        col.addView(label("Tap any preview to apply its animation", 13f, skin.sub), lp(MATCH, WRAP, 0, 14))
+        val grid = GridLayout(this).apply {
+            columnCount = 2
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
         }
-
-        col.addView(
-            button("OPEN NOW PLAYING") {
-                rememberScreen()
-                openNowPlaying()
-            },
-            lp(MATCH, WRAP, 16, 8)
-        )
-
-        content.addView(
-            scroll(col),
-            FrameLayout.LayoutParams(MATCH, MATCH)
-        )
+        val cover = Engine.currentTrack()?.let { artwork(it) }
+        miniStyles.forEachIndexed { index, name ->
+            val selected = miniAnimationStyle == index
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = rounded(skin.card, 16)
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+                isClickable = true
+                isFocusable = true
+            }
+            val preview = DeckAnimationView(this).apply {
+                setStyle(index)
+                setArtwork(cover)
+                setPlaying(false)
+            }
+            card.addView(preview, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                gravity = Gravity.CENTER
+                bottomMargin = dp(8)
+            })
+            card.addView(label(name, 13f, if (selected) skin.accent else skin.text, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 2
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+            card.addView(label(if (selected) "✓ SELECTED" else "TAP TO APPLY", 10f,
+                if (selected) skin.accent else skin.sub, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(5), 0, 0)
+            })
+            card.setOnClickListener {
+                miniAnimationStyle = index
+                prefs.edit().putInt("mini_animation_style", index).apply()
+                applyMiniDiscStyle()
+                showVisualization()
+                Toast.makeText(this, "$name applied", Toast.LENGTH_SHORT).show()
+            }
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = WRAP
+                columnSpec = GridLayout.spec(index % 2, 1f)
+                rowSpec = GridLayout.spec(index / 2)
+                setMargins(dp(4), dp(4), dp(4), dp(8))
+            }
+            grid.addView(card, params)
+        }
+        col.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(button("OPEN NOW PLAYING") {
+            rememberScreen()
+            openNowPlaying()
+        }, lp(MATCH, WRAP, 14, 8))
+        content.addView(scroll(col), FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
     private fun buildPlayer(): View {
@@ -688,8 +701,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(skin.card)
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
-
-        val info = LinearLayout(this).apply {
+                val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
 
