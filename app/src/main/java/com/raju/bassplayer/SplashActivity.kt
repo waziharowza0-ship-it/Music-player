@@ -8,7 +8,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,67 +23,113 @@ class SplashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(8, 12, 22)
-        window.navigationBarColor = Color.rgb(8, 12, 22)
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_FULLSCREEN,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN
+        )
 
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 30, 28, 30)
-            setBackgroundColor(Color.rgb(8, 12, 22))
+        window.navigationBarColor = Color.BLACK
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
         }
 
         val photo = ImageView(this).apply {
             setImageResource(R.drawable.raju)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            clipToOutline = true
             alpha = 0f
-            scaleX = 0.75f
-            scaleY = 0.75f
+            scaleX = 1.12f
+            scaleY = 1.12f
         }
 
-        layout.addView(photo, LinearLayout.LayoutParams(240, 240))
+        root.addView(
+            photo,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        val shade = View(this).apply {
+            setBackgroundColor(Color.argb(105, 0, 0, 0))
+        }
+
+        root.addView(
+            shade,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(20, 20, 20, 55)
+        }
 
         val title = TextView(this).apply {
-            text = "RAJU MUSIC PLAYER"
-            textSize = 25f
+            text = "MUSIC PLAYER"
+            textSize = 30f
             setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, 28, 0, 8)
-            letterSpacing = 0.08f
+            letterSpacing = 0.16f
+            setShadowLayer(12f, 0f, 3f, Color.BLACK)
+            alpha = 0f
         }
-
-        layout.addView(title)
 
         val credit = TextView(this).apply {
             text = "Created by RAJU"
-            textSize = 17f
-            setTextColor(Color.rgb(65, 220, 240))
+            textSize = 19f
+            setTextColor(Color.rgb(50, 225, 255))
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 0)
+            setPadding(0, 14, 0, 0)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            alpha = 0f
         }
 
-        layout.addView(credit)
-        setContentView(layout)
+        bottom.addView(title)
+        bottom.addView(credit)
+
+        val bottomParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        )
+
+        root.addView(bottom, bottomParams)
+
+        setContentView(root)
 
         photo.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(1100)
+            .setDuration(1800)
             .setInterpolator(AccelerateDecelerateInterpolator())
             .start()
 
-        title.alpha = 0f
-        title.animate().alpha(1f).setStartDelay(500).setDuration(900).start()
+        title.animate()
+            .alpha(1f)
+            .setStartDelay(700)
+            .setDuration(1000)
+            .start()
 
-        credit.alpha = 0f
-        credit.animate().alpha(1f).setStartDelay(900).setDuration(900).start()
+        credit.animate()
+            .alpha(1f)
+            .setStartDelay(1300)
+            .setDuration(1000)
+            .start()
 
         handler.postDelayed({
             startActivity(Intent(this, MainActivity::class.java))
+            overridePendingTransition(
+                android.R.anim.fade_in,
+                android.R.anim.fade_out
+            )
             finish()
-        }, 3000)
+        }, 3800)
     }
 
     override fun onDestroy() {
