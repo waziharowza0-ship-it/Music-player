@@ -1,3 +1,4 @@
+
 package com.raju.bassplayer
 
 import android.content.Context
@@ -8,19 +9,20 @@ import android.graphics.Path
 import android.media.audiofx.Visualizer
 import android.view.View
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 class LiveVisualizerView(context: Context) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     private var visualizer: Visualizer? = null
     private var sessionId = 0
     private var activeSession = -1
     private var playing = false
-    private var fallbackTried = false
-    private var silentFrames = 0
     private var style = 0
 
     private val levels = FloatArray(64)
@@ -36,32 +38,36 @@ class LiveVisualizerView(context: Context) : View(context) {
     }
 
     fun setAudioSessionId(id: Int) {
-        if (id <= 0 || id == sessionId) return
-        sessionId = id
-        if (playing && activeSession != id) {
-            fallbackTried = false
-            silentFrames = 0
-            startCapture(id)
+        if (id > 0 && id != sessionId) {
+            sessionId = id
+
+            if (playing && activeSession != id) {
+                startCapture(id)
+            }
+        } else if (playing && activeSession == -1) {
+            startCapture(if (sessionId > 0) sessionId else 0)
         }
     }
 
     fun setPlaying(value: Boolean) {
-        if (playing == value) return
         playing = value
 
         if (value) {
-            fallbackTried = false
-            silentFrames = 0
-            startCapture(if (sessionId > 0) sessionId else 0)
+            if (activeSession == -1) {
+                startCapture(if (sessionId > 0) sessionId else 0)
+            }
         } else {
             stopCapture()
-            synchronized(lock) { levels.fill(0f) }
+            synchronized(lock) {
+                levels.fill(0f)
+            }
             invalidate()
         }
     }
 
     private fun startCapture(id: Int) {
         if (!playing) return
+
         stopCapture()
 
         try {
@@ -75,71 +81,115 @@ class LiveVisualizerView(context: Context) : View(context) {
                         visualizer: Visualizer?,
                         waveform: ByteArray?,
                         samplingRate: Int
-                    ) = Unit
+                    ) {
+                        if (waveform == null || waveform.isEmpty()) return
+
+                        synchronized(lock) {
+                            val step = maxOf(1, waveform.size / levels.size)
+
+                            for (i in levels.indices) {
+                                val start = i * step
+                                val end = minOf(
+                                    waveform.size,
+                                    start + step
+                                )
+
+                                var peak = 0f
+
+                                for (j in start until end) {
+                                    val sample = abs(
+                                        waveform[j].toInt() and 0xFF - 128
+                                    ) / 128f
+
+                                    if (sample > peak) peak = sample
+                                }
+
+                                val value = (peak * 2.8f).coerceIn(0f, 1f)
+
+                                levels[i] = (
+                                    levels[i] * 0.25f +
+                                    value * 0.75f
+                                ).coerceIn(0f, 1f)
+                            }
+                        }
+
+                        postInvalidate()
+                    }
 
                     override fun onFftDataCapture(
                         visualizer: Visualizer?,
                         fft: ByteArray?,
                         samplingRate: Int
                     ) {
-                        if (fft == null || fft.size < 4) return
-
-                        var peak = 0f
+                        if (fft == null || fft.size < 8) return
 
                         synchronized(lock) {
+                            val usableBins = (fft.size / 2) - 1
+
                             for (i in levels.indices) {
-                                val index = 2 + i * 2
-                                if (index + 1 >= fft.size) break
+                                val low = 2 + (
+                                    i.toFloat() / levels.size *
+                                    (usableBins - 2)
+                                ).toInt()
 
-                                val real = fft[index].toInt()
-                                val imaginary = fft[index + 1].toInt()
-
-                                val magnitude = sqrt(
-                                    (real * real + imaginary * imaginary).toFloat()
+                                val high = maxOf(
+                                    low + 1,
+                                    2 + (
+                                        (i + 1).toFloat() /
+                                        levels.size *
+                                        (usableBins - 2)
+                                    ).toInt()
                                 )
 
-                                val value = (magnitude / 18f)
-                                    .coerceIn(0f, 1f)
+                                var peak = 0f
 
-                                if (value > peak) peak = value
+                                for (bin in low until minOf(high, usableBins)) {
+                                    val index = bin * 2
+
+                                    if (index + 1 >= fft.size) break
+
+                                    val real = fft[index].toInt()
+                                    val imaginary = fft[index + 1].toInt()
+
+                                    val magnitude = sqrt(
+                                        (
+                                            real * real +
+                                            imaginary * imaginary
+                                        ).toFloat()
+                                    )
+
+                                    val value = (
+                                        magnitude / 55f
+                                    ).coerceIn(0f, 1f)
+
+                                    if (value > peak) peak = value
+                                }
+
+                                val old = levels[i]
+                                val combined = maxOf(old, peak)
 
                                 levels[i] = (
-                                    levels[i] * 0.35f + value * 0.65f
+                                    old * 0.30f +
+                                    combined * 0.70f
                                 ).coerceIn(0f, 1f)
                             }
-                        }
-
-                        if (id != 0 && peak < 0.015f) {
-                            silentFrames++
-                            if (silentFrames >= 12 && !fallbackTried) {
-                                fallbackTried = true
-                                post { startCapture(0) }
-                                return
-                            }
-                        } else if (peak >= 0.015f) {
-                            silentFrames = 0
                         }
 
                         postInvalidate()
                     }
                 },
                 Visualizer.getMaxCaptureRate(),
-                false,
+                true,
                 true
             )
 
-            capture.enabled = true
             visualizer = capture
             activeSession = id
+            capture.enabled = true
 
         } catch (_: Exception) {
             visualizer = null
             activeSession = -1
-
-            if (id != 0 && !fallbackTried) {
-                fallbackTried = true
-                post { startCapture(0) }
-            }
         }
     }
 
@@ -147,7 +197,8 @@ class LiveVisualizerView(context: Context) : View(context) {
         try {
             visualizer?.enabled = false
             visualizer?.release()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         visualizer = null
         activeSession = -1
@@ -155,8 +206,10 @@ class LiveVisualizerView(context: Context) : View(context) {
 
     private fun line(
         canvas: Canvas,
-        x1: Float, y1: Float,
-        x2: Float, y2: Float,
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
         color: Int,
         thickness: Float = 4f
     ) {
@@ -164,12 +217,14 @@ class LiveVisualizerView(context: Context) : View(context) {
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = thickness
         paint.strokeCap = Paint.Cap.ROUND
+
         canvas.drawLine(x1, y1, x2, y2, paint)
     }
 
     private fun circle(
         canvas: Canvas,
-        x: Float, y: Float,
+        x: Float,
+        y: Float,
         radius: Float,
         color: Int,
         thickness: Float = 3f
@@ -177,6 +232,7 @@ class LiveVisualizerView(context: Context) : View(context) {
         paint.color = color
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = thickness
+
         canvas.drawCircle(x, y, radius, paint)
     }
 
@@ -186,41 +242,75 @@ class LiveVisualizerView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         val radius = minOf(cx, cy) * 0.48f
-        val values = synchronized(lock) { levels.copyOf() }
+
+        val values = synchronized(lock) {
+            levels.copyOf()
+        }
+
         val count = values.size
 
         when (style) {
+
             0 -> {
                 for (i in 0 until count) {
-                    val a = (i * 360f / count - 90f) * PI.toFloat() / 180f
+                    val a = (
+                        i * 360f / count - 90f
+                    ) * PI.toFloat() / 180f
+
                     val len = 5f + values[i] * radius * 0.75f
-                    line(canvas,
-                        cx + cos(a) * radius, cy + sin(a) * radius,
+
+                    line(
+                        canvas,
+                        cx + cos(a) * radius,
+                        cy + sin(a) * radius,
                         cx + cos(a) * (radius + len),
                         cy + sin(a) * (radius + len),
-                        if (i % 2 == 0) cyan else purple)
+                        if (i % 2 == 0) cyan else purple
+                    )
                 }
             }
 
             1, 2, 7 -> {
                 val gap = width.toFloat() / count
+
                 for (i in 0 until count) {
                     val h = 8f + values[i] * height * 0.65f
                     val x = i * gap + gap * 0.2f
                     val barW = gap * 0.6f
-                    val top = if (style == 2) cy - h / 2f else height - h
-                    val bottom = if (style == 2) cy + h / 2f else height.toFloat()
+
+                    val top = if (style == 2) {
+                        cy - h / 2f
+                    } else {
+                        height - h
+                    }
+
+                    val bottom = if (style == 2) {
+                        cy + h / 2f
+                    } else {
+                        height.toFloat()
+                    }
 
                     paint.color = if (i % 2 == 0) cyan else purple
                     paint.style = Paint.Style.FILL
+
                     canvas.drawRoundRect(
-                        x, top, x + barW, bottom,
-                        barW / 2f, barW / 2f, paint
+                        x,
+                        top,
+                        x + barW,
+                        bottom,
+                        barW / 2f,
+                        barW / 2f,
+                        paint
                     )
 
                     if (style == 7) {
                         paint.color = white
-                        canvas.drawCircle(x + barW / 2f, top, 2f, paint)
+                        canvas.drawCircle(
+                            x + barW / 2f,
+                            top,
+                            2f,
+                            paint
+                        )
                     }
                 }
             }
@@ -231,8 +321,12 @@ class LiveVisualizerView(context: Context) : View(context) {
 
                 for (i in 0 until count) {
                     val x = i * width.toFloat() / (count - 1)
-                    val y = cy - (values[i] - 0.25f) * height * 0.9f
-                    val y2 = cy + (values[i] - 0.25f) * height * 0.9f
+
+                    val y = cy -
+                        (values[i] - 0.25f) * height * 0.9f
+
+                    val y2 = cy +
+                        (values[i] - 0.25f) * height * 0.9f
 
                     if (i == 0) {
                         path.moveTo(x, y)
@@ -246,6 +340,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 4f
                 paint.color = if (style == 3) cyan else purple
+
                 canvas.drawPath(path, paint)
 
                 if (style == 8) {
@@ -256,36 +351,63 @@ class LiveVisualizerView(context: Context) : View(context) {
 
             4, 10 -> {
                 for (i in 0 until count) {
-                    val a = (i * 360f / count - 90f) * PI.toFloat() / 180f
-                    val len = 8f + values[i] * radius * 0.9f
-                    val inner = if (style == 4) radius * 0.25f else radius * 0.55f
+                    val a = (
+                        i * 360f / count - 90f
+                    ) * PI.toFloat() / 180f
 
-                    line(canvas,
-                        cx + cos(a) * inner, cy + sin(a) * inner,
+                    val len = 8f + values[i] * radius * 0.9f
+
+                    val inner = if (style == 4) {
+                        radius * 0.25f
+                    } else {
+                        radius * 0.55f
+                    }
+
+                    line(
+                        canvas,
+                        cx + cos(a) * inner,
+                        cy + sin(a) * inner,
                         cx + cos(a) * (inner + len),
                         cy + sin(a) * (inner + len),
-                        if (i % 2 == 0) cyan else purple, 3.5f)
+                        if (i % 2 == 0) cyan else purple,
+                        3.5f
+                    )
                 }
+
                 circle(canvas, cx, cy, radius * 0.2f, purple)
             }
 
             5, 11 -> {
                 for (i in 0 until 6) {
                     val energy = values[(i * 9) % count]
+
                     val r = radius * (0.25f + i * 0.13f) +
                         energy * radius * 0.18f
-                    circle(canvas, cx, cy, r,
+
+                    circle(
+                        canvas,
+                        cx,
+                        cy,
+                        r,
                         if (i % 2 == 0) cyan else purple,
-                        if (style == 5) 3f else 5f)
+                        if (style == 5) 3f else 5f
+                    )
                 }
             }
 
             6 -> {
                 for (i in 0 until count) {
-                    val a = (i * 360f / count - 90f) * PI.toFloat() / 180f
-                    val r = radius * (0.55f + values[i] * 0.55f)
+                    val a = (
+                        i * 360f / count - 90f
+                    ) * PI.toFloat() / 180f
+
+                    val r = radius * (
+                        0.55f + values[i] * 0.55f
+                    )
+
                     paint.style = Paint.Style.FILL
                     paint.color = if (i % 2 == 0) cyan else purple
+
                     canvas.drawCircle(
                         cx + cos(a) * r,
                         cy + sin(a) * r,
@@ -300,11 +422,26 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val v = values[i * 7]
                     val y = (i + 1) * height / 9f
                     val w = width * (0.15f + v * 0.8f)
-                    line(canvas, cx - w / 2f, y,
-                        cx + w / 2f, y,
-                        if (i % 2 == 0) cyan else purple, 6f)
+
+                    line(
+                        canvas,
+                        cx - w / 2f,
+                        y,
+                        cx + w / 2f,
+                        y,
+                        if (i % 2 == 0) cyan else purple,
+                        6f
+                    )
                 }
             }
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+
+        if (playing && activeSession == -1) {
+            startCapture(if (sessionId > 0) sessionId else 0)
         }
     }
 
