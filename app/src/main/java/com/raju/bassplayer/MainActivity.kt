@@ -1342,8 +1342,7 @@ class MainActivity : ComponentActivity() {
             }.show()
     }
 
-    private fun themeView() {
-        content.removeAllViews()
+    private fun themeView(): View {
         val col = column()
 
         col.addView(
@@ -1376,10 +1375,7 @@ class MainActivity : ComponentActivity() {
             col.addView(card, lp(MATCH, WRAP, 0, 8))
         }
 
-        content.addView(
-            scroll(col),
-            FrameLayout.LayoutParams(MATCH, MATCH)
-        )
+        return scroll(col)
     }
 
     private fun applyMiniDiscStyle() {
