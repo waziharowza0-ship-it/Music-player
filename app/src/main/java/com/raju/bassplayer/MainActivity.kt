@@ -426,6 +426,8 @@ class MainActivity : ComponentActivity() {
     }
 
     // VISUALIZATION STUDIO
+    
+
 private fun showVisualization() {
     showingLibrary = false
     showingNowPlaying = false
@@ -433,6 +435,24 @@ private fun showVisualization() {
     content.removeAllViews()
 
     val liveMode = prefs.getBoolean("live_visualization_mode", false)
+    val selectedLiveStyle = prefs.getInt("live_visualizer_style", 0)
+        .coerceIn(0, 11)
+
+    val liveStyles = listOf(
+        "Circular Spectrum",
+        "Equalizer Bars",
+        "Mirror Spectrum",
+        "Waveform",
+        "Radial Energy",
+        "Neon Rings",
+        "Particle Orbit",
+        "Spectrum Glow",
+        "Dual Wave",
+        "Laser Lines",
+        "Star Burst",
+        "Pulse Rings"
+    )
+
     val col = column()
 
     col.addView(
@@ -485,24 +505,74 @@ private fun showVisualization() {
         )
 
         liveVisualizer = LiveVisualizerView(this).apply {
+            setStyle(selectedLiveStyle)
             setAudioSessionId(Engine.audioSessionId())
             setPlaying(Engine.isPlaying)
         }
 
         col.addView(
             liveVisualizer,
-            LinearLayout.LayoutParams(MATCH, dp(300)).apply {
-                bottomMargin = dp(16)
+            LinearLayout.LayoutParams(MATCH, dp(270)).apply {
+                bottomMargin = dp(14)
             }
         )
 
         col.addView(
+            label("CHOOSE LIVE VISUALIZATION", 15f, skin.accent, true),
+            lp(MATCH, WRAP, 8, 10)
+        )
+
+        val styleGrid = GridLayout(this).apply {
+            columnCount = 3
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+        }
+
+        liveStyles.forEachIndexed { index, name ->
+            val selected = selectedLiveStyle == index
+
+            val card = TextView(this).apply {
+                text = (if (selected) "✓ " else "") + name
+                textSize = 11f
+                setTextColor(if (selected) skin.bg else skin.text)
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                background = rounded(
+                    if (selected) skin.accent else skin.card,
+                    12
+                )
+                setPadding(dp(5), dp(12), dp(5), dp(12))
+                isClickable = true
+                isFocusable = true
+
+                setOnClickListener {
+                    prefs.edit()
+                        .putInt("live_visualizer_style", index)
+                        .apply()
+                    showVisualization()
+                }
+            }
+
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(58)
+                columnSpec = GridLayout.spec(index % 3, 1f)
+                rowSpec = GridLayout.spec(index / 3)
+                setMargins(dp(3), dp(3), dp(3), dp(5))
+            }
+
+            styleGrid.addView(card, params)
+        }
+
+        col.addView(styleGrid, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        col.addView(
             label(
-                "Live visualization follows the music beat",
+                "Selected: ${liveStyles[selectedLiveStyle]}",
                 12f,
                 skin.sub
             ),
-            lp(MATCH, WRAP, 0, 12)
+            lp(MATCH, WRAP, 8, 12)
         )
 
     } else {
