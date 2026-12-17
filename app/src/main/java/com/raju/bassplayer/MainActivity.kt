@@ -493,10 +493,21 @@ private fun showPlaylists() {
             setPadding(dp(10), dp(8), dp(8), dp(8))
         }
 
-        row.addView(
-            label("$name\n${songs.size} songs", 14f, skin.text, true),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
+        val nameView = label(
+    "$name\n${songs.size} songs",
+    14f,
+    skin.text,
+    true
+)
+
+nameView.setOnClickListener {
+    showPlaylistSongs(name)
+}
+
+row.addView(
+    nameView,
+    LinearLayout.LayoutParams(0, WRAP, 1f)
+)
 
         row.addView(
             button("▶") {
