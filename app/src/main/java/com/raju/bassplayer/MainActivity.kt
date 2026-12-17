@@ -334,6 +334,7 @@ class MainActivity : ComponentActivity() {
             "Audio & Equalizer",
             "Look & Feel / Theme",
             "Playback Controls",
+            "Gapless Playback",
             "Sleep Timer",
             "Audio Output",
             "About"
@@ -364,6 +365,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 "Playback Controls" -> showPlaybackControls()
+                "Gapless Playback" -> showGaplessControls()
 "Sleep Timer" -> showSleepTimer()
                 "Audio Output" -> AlertDialog.Builder(this)
                     .setTitle("Audio Output")
@@ -1665,6 +1667,34 @@ private fun showSleepTimer() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+        .show()
+}
+private fun showGaplessControls() {
+    val enabled = Engine.isGaplessEnabled()
+
+    AlertDialog.Builder(this)
+        .setTitle("GAPLESS PLAYBACK")
+        .setMessage(
+            if (enabled)
+                "Gapless Playback বর্তমানে চালু আছে।"
+            else
+                "Gapless Playback বর্তমানে বন্ধ আছে।"
+        )
+        .setPositiveButton(
+            if (enabled) "TURN OFF" else "TURN ON"
+        ) { _, _ ->
+            Engine.toggleGapless()
+
+            Toast.makeText(
+                this,
+                if (Engine.isGaplessEnabled())
+                    "Gapless Playback ON"
+                else
+                    "Gapless Playback OFF",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        .setNegativeButton("CLOSE", null)
         .show()
 }
 private fun showPlaybackControls() {
