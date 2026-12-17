@@ -420,7 +420,13 @@ class MainActivity : ComponentActivity() {
                 lp(MATCH, WRAP, 0, 10)
             )
         }
-
+col.addView(
+    button("♫  MY PLAYLISTS") {
+        rememberScreen()
+        showPlaylists()
+    },
+    lp(MATCH, WRAP, 0, 10)
+)
         col.addView(
             button("＋  SCAN MUSIC") { scan() },
             lp(MATCH, WRAP, 0, 10)
@@ -431,7 +437,112 @@ class MainActivity : ComponentActivity() {
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
     }
+private fun showPlaylists() {
+    showingLibrary = true
+    showingNowPlaying = false
+    content.removeAllViews()
 
+    val col = column()
+
+    col.addView(
+        label("MY PLAYLISTS", 22f, skin.text, true),
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    col.addView(
+        button("＋ CREATE NEW PLAYLIST") {
+            val input = EditText(this).apply {
+                hint = "Playlist name"
+                inputType = InputType.TYPE_CLASS_TEXT
+            }
+
+            AlertDialog.Builder(this)
+                .setTitle("CREATE PLAYLIST")
+                .setView(input)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CREATE") { _, _ ->
+                    val name = input.text.toString().trim()
+
+                    if (Engine.createPlaylist(name)) {
+                        Toast.makeText(
+                            this,
+                            "Playlist created",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        showPlaylists()
+                    } else {
+                        Toast.makeText(
+                            this,
+                            "Invalid or duplicate name",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                .show()
+        },
+        lp(MATCH, WRAP, 0, 12)
+    )
+
+    Engine.customPlaylistNames().forEach { name ->
+        val songs = Engine.playlistTracks(name)
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card)
+            setPadding(dp(10), dp(8), dp(8), dp(8))
+        }
+
+        row.addView(
+            label("$name\n${songs.size} songs", 14f, skin.text, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        row.addView(
+            button("▶") {
+                if (songs.isNotEmpty()) {
+                    Engine.playContext(songs, 0)
+                    rememberScreen()
+                    openNowPlaying()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Playlist is empty",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        )
+
+        row.addView(
+            button("✕") {
+                AlertDialog.Builder(this)
+                    .setTitle("DELETE PLAYLIST?")
+                    .setMessage(name)
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("DELETE") { _, _ ->
+                        Engine.deletePlaylist(name)
+                        showPlaylists()
+                    }
+                    .show()
+            }
+        )
+
+        col.addView(row, lp(MATCH, WRAP, 0, 8))
+    }
+
+    col.addView(
+        button("← BACK TO LIBRARY") {
+            showLibrary()
+        },
+        lp(MATCH, WRAP, 12, 8)
+    )
+
+    content.addView(
+        scroll(col),
+        FrameLayout.LayoutParams(MATCH, MATCH)
+    )
+}
     private fun showVisualization() {
         showingLibrary = false
         showingNowPlaying = false
