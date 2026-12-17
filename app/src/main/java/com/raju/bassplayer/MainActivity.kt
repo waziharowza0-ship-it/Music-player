@@ -2426,29 +2426,35 @@ private fun themeView(): View {
         syncDiscAnimation()
     }
 
-    private fun nowPlayingView(track: Track): View {
+    
+private fun nowPlayingView(track: Track): View {
     val root = column()
     root.gravity = Gravity.CENTER_HORIZONTAL
-    root.setPadding(dp(16), dp(12), dp(16), dp(18))
+    root.setPadding(dp(18), dp(12), dp(18), dp(20))
 
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    val heading = label("NOW PLAYING", 13f, skin.sub, true)
-    header.addView(heading, LinearLayout.LayoutParams(0, WRAP, 1f))
+    header.addView(
+        label("NOW PLAYING", 14f, skin.sub, true),
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
+
     header.addView(
         control("⌄", 25f) { closeNowPlaying() },
-        lp(dp(44), dp(44))
+        lp(dp(46), dp(46))
     )
-    root.addView(header, lp(MATCH, dp(48)))
+
+    root.addView(header, lp(MATCH, dp(50)))
 
     val artworkCard = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = rounded(skin.card, 24)
+        background = rounded(skin.card, 28)
         setPadding(dp(12), dp(12), dp(12), dp(12))
+        elevation = dp(8).toFloat()
     }
 
     val deck = DeckAnimationView(this).apply {
@@ -2458,23 +2464,24 @@ private fun themeView(): View {
     }
     largeDeck = deck
 
-    artworkCard.addView(deck, lp(dp(230), dp(230)))
+    artworkCard.addView(deck, lp(dp(260), dp(260)))
+    root.addView(artworkCard, lp(MATCH, dp(290), 0, 18))
+
     root.addView(
-        artworkCard,
-        lp(MATCH, dp(270), 0, 12)
+        label(track.title, 22f, skin.text, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+        },
+        lp(MATCH, WRAP, 4, 5)
     )
 
-    val title = label(track.title, 21f, skin.text, true).apply {
-        gravity = Gravity.CENTER
-        maxLines = 2
-    }
-    root.addView(title, lp(MATCH, WRAP, 4, 8))
-
-    val artist = label(track.artist, 14f, skin.sub).apply {
-        gravity = Gravity.CENTER
-        maxLines = 1
-    }
-    root.addView(artist, lp(MATCH, WRAP, 4, 3))
+    root.addView(
+        label(track.artist, 15f, skin.sub).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+        },
+        lp(MATCH, WRAP, 4, 12)
+    )
 
     val seek = SeekBar(this).apply {
         max = maxOf(1, Engine.duration())
@@ -2485,9 +2492,7 @@ private fun themeView(): View {
     seek.setOnSeekBarChangeListener(
         object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(
-                s: SeekBar?,
-                progress: Int,
-                fromUser: Boolean
+                s: SeekBar?, progress: Int, fromUser: Boolean
             ) {
                 if (fromUser) Engine.seekTo(progress)
             }
@@ -2497,23 +2502,19 @@ private fun themeView(): View {
         }
     )
 
-    root.addView(seek, lp(MATCH, WRAP, 4, 14))
+    root.addView(seek, lp(MATCH, WRAP, 4, 10))
 
     val times = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    timeCurrent = label(
-        formatTime(Engine.position()), 12f, skin.sub
-    )
-    timeTotal = label(
-        formatTime(Engine.duration()), 12f, skin.sub
-    )
+    timeCurrent = label(formatTime(Engine.position()), 12f, skin.sub)
+    timeTotal = label(formatTime(Engine.duration()), 12f, skin.sub)
 
     times.addView(timeCurrent, LinearLayout.LayoutParams(0, WRAP, 1f))
     times.addView(timeTotal, lp(WRAP, WRAP))
-    root.addView(times, lp(MATCH, WRAP, 4, 0))
+    root.addView(times, lp(MATCH, WRAP, 4, 12))
 
     val controls = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -2521,17 +2522,17 @@ private fun themeView(): View {
     }
 
     controls.addView(
-        control("⇄", 19f) { Engine.toggleShuffle() },
-        lp(dp(48), dp(54), 2, 4)
+        control("⇄", 20f) { Engine.toggleShuffle() },
+        lp(dp(48), dp(58), 2, 4)
     )
 
     controls.addView(
         control("⏮", 25f) { Engine.prev() },
-        lp(dp(54), dp(58), 2, 4)
+        lp(dp(54), dp(62), 2, 4)
     )
 
     detailPlay = control(
-        if (Engine.isPlaying) "Ⅱ" else "▶", 29f
+        if (Engine.isPlaying) "Ⅱ" else "▶", 30f
     ) {
         Engine.toggle()
         detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
@@ -2539,51 +2540,47 @@ private fun themeView(): View {
         refreshHomePlayer()
     }
 
-    controls.addView(
-        detailPlay,
-        lp(dp(70), dp(70), 5, 4)
-    )
+    detailPlay?.apply {
+        background = rounded(skin.accent, 50)
+        setTextColor(Color.WHITE)
+        elevation = dp(8).toFloat()
+    }
+
+    controls.addView(detailPlay, lp(dp(76), dp(76), 5, 4))
 
     controls.addView(
         control("⏭", 25f) { Engine.next() },
-        lp(dp(54), dp(58), 2, 4)
+        lp(dp(54), dp(62), 2, 4)
     )
 
     controls.addView(
-        control("↻", 19f) { Engine.cycleRepeat() },
-        lp(dp(48), dp(54), 2, 4)
+        control("↻", 20f) { Engine.cycleRepeat() },
+        lp(dp(48), dp(58), 2, 4)
     )
 
-    root.addView(controls, lp(MATCH, dp(82), 0, 12))
+    root.addView(controls, lp(MATCH, dp(88), 0, 14))
+
     root.addView(
-    button("♪  VIEW LYRICS") {
-        if (prefs.getBoolean("lyrics_enabled", true)) {
-            showLyrics(track)
-        } else {
-            Toast.makeText(
-                this,
-                "Lyrics is OFF",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    },
-    lp(MATCH, dp(48), 0, 10)
-)
-
-    val bottom = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
-    }
-
-    bottom.addView(
-        button("CLOSE PLAYER") { closeNowPlaying() },
-        LinearLayout.LayoutParams(0, dp(46), 1f)
+        button("♪  VIEW LYRICS") {
+            if (prefs.getBoolean("lyrics_enabled", true)) {
+                showLyrics(track)
+            } else {
+                Toast.makeText(
+                    this, "Lyrics is OFF", Toast.LENGTH_SHORT
+                ).show()
+            }
+        },
+        lp(MATCH, dp(48), 0, 10)
     )
 
-    root.addView(bottom, lp(MATCH, dp(52), 0, 8))
+    root.addView(
+        button("CLOSE PLAYER") { closeNowPlaying() },
+        lp(MATCH, dp(48), 0, 10)
+    )
 
     return scroll(root)
 }
+
     private var sleepTimerTask: Runnable? = null
 private fun showLyricsToggle() {
     val enabled = prefs.getBoolean("lyrics_enabled", true)
