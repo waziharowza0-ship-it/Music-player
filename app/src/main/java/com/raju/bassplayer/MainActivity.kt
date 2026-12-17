@@ -524,7 +524,38 @@ row.addView(
                 }
             }
         )
+row.addView(
+    button("✎") {
+        val input = EditText(this).apply {
+            setText(name)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
 
+        AlertDialog.Builder(this)
+            .setTitle("RENAME PLAYLIST")
+            .setView(input)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE") { _, _ ->
+                val newName = input.text.toString().trim()
+
+                if (Engine.renamePlaylist(name, newName)) {
+                    Toast.makeText(
+                        this,
+                        "Playlist renamed",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    showPlaylists()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "Invalid or duplicate name",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .show()
+    }
+)
         row.addView(
             button("✕") {
                 AlertDialog.Builder(this)
