@@ -87,6 +87,20 @@ object Engine {
     private var queue: List<Track> = emptyList()
     private var pos = -1
     private var errors = 0
+    private var gaplessEnabled = true
+
+fun isGaplessEnabled(): Boolean = gaplessEnabled
+
+fun toggleGapless() {
+    gaplessEnabled = !gaplessEnabled
+    prefs.edit().putBoolean("gaplessEnabled", gaplessEnabled).apply()
+    player.repeatMode = when (repeat) {
+        1 -> Player.REPEAT_MODE_ALL
+        2 -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
+    }
+    notifyChanged()
+}
 
     var repeat = 0
         private set
@@ -105,6 +119,7 @@ object Engine {
 
         repeat = prefs.getInt("repeat", 0)
         shuffle = prefs.getBoolean("shuffle", false)
+        gaplessEnabled = prefs.getBoolean("gaplessEnabled", true)
 
         eqEnabled = prefs.getBoolean("eqEnabled", true)
         bassEnabled = prefs.getBoolean("bassEnabled", true)
@@ -154,6 +169,28 @@ object Engine {
                 }
                 notifyChanged()
             }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+    if (isPlaying) {
+        startFadeMonitor()
+    } else {
+        fadeMonitor?.let { main.removeCallbacks(it) }
+        fadeMonitor = null
+    }
+    notifyChanged()
+}
+
+override fun onMediaItemTransition(
+    mediaItem: MediaItem?,
+    reason: Int
+) {
+    val index = player.currentMediaItemIndex
+    if (index in queue.indices) {
+        pos = index
+        notifyChanged()
+    }
+}
+})
+}
         })
     }
 
@@ -498,27 +535,44 @@ object Engine {
     }
 
     private fun load() {
-        val track = currentTrack() ?: return
+    if (queue.isEmpty() || pos !in queue.indices) return
 
-        try {
-            fadeMonitor?.let { main.removeCallbacks(it) }
-            fadeMonitor = null
+    try {
+        fadeMonitor?.let { main.removeCallbacks(it) }
+        fadeMonitor = null
+        fadeInStartedAt = 0L
 
-            fadeInStartedAt = SystemClock.elapsedRealtime()
+        player.volume = 1f
 
-            player.volume = 0f
-            player.setMediaItem(MediaItem.fromUri(track.uri))
-            player.prepare()
-            player.playWhenReady = true
+        if (gaplessEnabled) {
+            val items = queue.map {
+                MediaItem.fromUri(it.uri)
+            }
 
-        } catch (_: Exception) {
-            player.volume = 1f
-            skipOnError()
+            player.setMediaItems(items, pos, 0L)
+        } else {
+            player.setMediaItem(
+                MediaItem.fromUri(queue[pos].uri)
+            )
         }
 
-        PlayerService.start(app)
-        notifyChanged()
+        player.repeatMode = when (repeat) {
+            1 -> Player.REPEAT_MODE_ALL
+            2 -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+
+        player.prepare()
+        player.playWhenReady = true
+
+    } catch (_: Exception) {
+        skipOnError()
     }
+
+    PlayerService.start(app)
+    notifyChanged()
+}
+    
 
     private fun skipOnError() {
         errors++
@@ -539,29 +593,27 @@ object Engine {
     }
 
     private fun onCompletion() {
+    if (!gaplessEnabled) {
         when {
             repeat == 2 -> {
-                try {
-                    player.seekTo(0)
-                    player.play()
-                } catch (_: Exception) {}
+                player.seekTo(0)
+                player.play()
             }
-
             pos + 1 < queue.size -> {
                 pos++
                 errors = 0
                 load()
             }
-
             repeat == 1 -> {
                 pos = 0
                 errors = 0
                 load()
             }
         }
-
-        notifyChanged()
     }
+
+    notifyChanged()
+}
 
     fun next() {
         if (queue.isEmpty()) return
@@ -652,10 +704,17 @@ object Engine {
     }
 
     fun cycleRepeat() {
-        repeat = (repeat + 1) % 3
-        prefs.edit().putInt("repeat", repeat).apply()
-        notifyChanged()
+    repeat = (repeat + 1) % 3
+    prefs.edit().putInt("repeat", repeat).apply()
+
+    player.repeatMode = when (repeat) {
+        1 -> Player.REPEAT_MODE_ALL
+        2 -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
     }
+
+    notifyChanged()
+}
 
     // FAVORITES
 
