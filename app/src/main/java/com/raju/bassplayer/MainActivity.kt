@@ -1410,54 +1410,149 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun nowPlayingView(track: Track): View {
-        val col = column()
-        col.gravity = Gravity.CENTER_HORIZONTAL
-        val deck = DeckAnimationView(this).apply {
-            setStyle(miniAnimationStyle)
-            setArtwork(artwork(track))
-            setPlaying(Engine.isPlaying)
-        }
-        largeDeck = deck
-        col.addView(deck, lp(dp(210), dp(210), 0, 12))
-        col.addView(label(track.title, 20f, skin.text, true), lp(MATCH, WRAP, 8, 4))
-        col.addView(label(track.artist, 14f, skin.sub), lp(MATCH, WRAP, 8, 8))
-        val seek = SeekBar(this).apply {
-            max = maxOf(1, Engine.duration())
-            progress = Engine.position().coerceIn(0, max)
-        }
-        detailSeek = seek
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
+    val root = column()
+    root.gravity = Gravity.CENTER_HORIZONTAL
+    root.setPadding(dp(16), dp(12), dp(16), dp(18))
+
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    val heading = label("NOW PLAYING", 13f, skin.sub, true)
+    header.addView(heading, LinearLayout.LayoutParams(0, WRAP, 1f))
+    header.addView(
+        control("⌄", 25f) { closeNowPlaying() },
+        lp(dp(44), dp(44))
+    )
+    root.addView(header, lp(MATCH, dp(48)))
+
+    val artworkCard = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = rounded(skin.card, 24)
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+    }
+
+    val deck = DeckAnimationView(this).apply {
+        setStyle(miniAnimationStyle)
+        setArtwork(artwork(track))
+        setPlaying(Engine.isPlaying)
+    }
+    largeDeck = deck
+
+    artworkCard.addView(deck, lp(dp(230), dp(230)))
+    root.addView(
+        artworkCard,
+        lp(MATCH, dp(270), 0, 12)
+    )
+
+    val title = label(track.title, 21f, skin.text, true).apply {
+        gravity = Gravity.CENTER
+        maxLines = 2
+    }
+    root.addView(title, lp(MATCH, WRAP, 4, 8))
+
+    val artist = label(track.artist, 14f, skin.sub).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+    }
+    root.addView(artist, lp(MATCH, WRAP, 4, 3))
+
+    val seek = SeekBar(this).apply {
+        max = maxOf(1, Engine.duration())
+        progress = Engine.position().coerceIn(0, max)
+    }
+    detailSeek = seek
+
+    seek.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                s: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
                 if (fromUser) Engine.seekTo(progress)
             }
+
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        col.addView(seek, lp(MATCH, WRAP, 12, 4))
-        val times = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
         }
-        timeCurrent = label(formatTime(Engine.position()), 12f, skin.sub)
-        timeTotal = label(formatTime(Engine.duration()), 12f, skin.sub)
-        times.addView(timeCurrent, LinearLayout.LayoutParams(0, WRAP, 1f))
-        times.addView(timeTotal, lp(WRAP, WRAP))
-        col.addView(times, lp(MATCH, WRAP, 12, 4))
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        controls.addView(control("⏮", 22f) { Engine.prev() }, lp(dp(52), dp(52), 4, 4))
-        detailPlay = control(if (Engine.isPlaying) "⏸" else "▶", 26f) {
-            Engine.toggle()
-            openNowPlaying()
-        }
-        controls.addView(detailPlay, lp(dp(60), dp(60), 4, 4))
-        controls.addView(control("⏭", 22f) { Engine.next() }, lp(dp(52), dp(52), 4, 4))
-        col.addView(controls, lp(MATCH, WRAP, 8, 12))
-        col.addView(button("CLOSE") { closeNowPlaying() }, lp(MATCH, dp(46), 12, 8))
-        return scroll(col)
+    )
+
+    root.addView(seek, lp(MATCH, WRAP, 4, 14))
+
+    val times = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
     }
+
+    timeCurrent = label(
+        formatTime(Engine.position()), 12f, skin.sub
+    )
+    timeTotal = label(
+        formatTime(Engine.duration()), 12f, skin.sub
+    )
+
+    times.addView(timeCurrent, LinearLayout.LayoutParams(0, WRAP, 1f))
+    times.addView(timeTotal, lp(WRAP, WRAP))
+    root.addView(times, lp(MATCH, WRAP, 4, 0))
+
+    val controls = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
+    controls.addView(
+        control("⇄", 19f) { Engine.toggleShuffle() },
+        lp(dp(48), dp(54), 2, 4)
+    )
+
+    controls.addView(
+        control("⏮", 25f) { Engine.prev() },
+        lp(dp(54), dp(58), 2, 4)
+    )
+
+    detailPlay = control(
+        if (Engine.isPlaying) "Ⅱ" else "▶", 29f
+    ) {
+        Engine.toggle()
+        detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+        largeDeck?.setPlaying(Engine.isPlaying)
+        refreshHomePlayer()
+    }
+
+    controls.addView(
+        detailPlay,
+        lp(dp(70), dp(70), 5, 4)
+    )
+
+    controls.addView(
+        control("⏭", 25f) { Engine.next() },
+        lp(dp(54), dp(58), 2, 4)
+    )
+
+    controls.addView(
+        control("↻", 19f) { Engine.cycleRepeat() },
+        lp(dp(48), dp(54), 2, 4)
+    )
+
+    root.addView(controls, lp(MATCH, dp(82), 0, 12))
+
+    val bottom = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
+    bottom.addView(
+        button("CLOSE PLAYER") { closeNowPlaying() },
+        LinearLayout.LayoutParams(0, dp(46), 1f)
+    )
+
+    root.addView(bottom, lp(MATCH, dp(52), 0, 8))
+
+    return scroll(root)
+}
 
     private fun formatTime(ms: Int): String {
         val total = (ms / 1000).coerceAtLeast(0)
