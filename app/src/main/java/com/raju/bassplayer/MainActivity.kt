@@ -2450,13 +2450,24 @@ private fun nowPlayingView(track: Track): View {
 
     root.addView(header, lp(MATCH, dp(50)))
 
-    val artworkCard = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        background = rounded(skin.card, 28)
-        setPadding(dp(12), dp(12), dp(12), dp(12))
-        elevation = dp(8).toFloat()
+val artworkCard = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    gravity = Gravity.CENTER
+    background = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(
+            skin.accent,
+            skin.card,
+            skin.bg,
+            skin.accent
+        )
+    ).apply {
+        cornerRadius = dp(28).toFloat()
     }
+    setPadding(dp(12), dp(12), dp(12), dp(12))
+    elevation = dp(16).toFloat()
+}
+
 
     val deck = DeckAnimationView(this).apply {
         setStyle(miniAnimationStyle)
