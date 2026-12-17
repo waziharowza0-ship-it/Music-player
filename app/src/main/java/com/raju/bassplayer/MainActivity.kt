@@ -1140,12 +1140,13 @@ private fun showPlaylists() {
 
     private fun showSongMenu(track: Track) {
         val options = arrayOf(
-            "Song Information",
-            "Album Art",
-            "Artist",
-            "Folder",
-            "Add / Remove Favorite"
-        )
+    "Song Information",
+    "Album Art",
+    "Artist",
+    "Folder",
+    "Add / Remove Favorite",
+    "Add to Playlist"
+)
 
         AlertDialog.Builder(this)
             .setTitle(track.title)
@@ -1190,8 +1191,38 @@ private fun showPlaylists() {
                     ).show()
 
                     4 -> {
-                        Engine.toggleFav(track)
-                        refresh()
+    Engine.toggleFav(track)
+    refresh()
+}
+
+5 -> {
+    val names = Engine.customPlaylistNames()
+
+    if (names.isEmpty()) {
+        Toast.makeText(
+            this,
+            "Create a playlist first",
+            Toast.LENGTH_SHORT
+        ).show()
+    } else {
+        AlertDialog.Builder(this)
+            .setTitle("ADD TO PLAYLIST")
+            .setItems(names.toTypedArray()) { _, index ->
+                val added = Engine.addToPlaylist(
+                    names[index],
+                    track
+                )
+
+                Toast.makeText(
+                    this,
+                    if (added) "Added to playlist"
+                    else "Could not add song",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .show()
+    }
+}
                     }
                 }
             }.show()
