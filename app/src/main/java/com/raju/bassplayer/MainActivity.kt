@@ -524,6 +524,33 @@ row.addView(
                 }
             }
         )
+        row.addView(
+    button("↗") {
+        val shareText = buildString {
+            append("Playlist: $name\n\n")
+            songs.forEachIndexed { index, track ->
+                append("${index + 1}. ${track.title} - ${track.artist}\n")
+            }
+        }
+
+        val shareIntent = android.content.Intent(
+            android.content.Intent.ACTION_SEND
+        ).apply {
+            type = "text/plain"
+            putExtra(
+                android.content.Intent.EXTRA_TEXT,
+                shareText
+            )
+        }
+
+        startActivity(
+            android.content.Intent.createChooser(
+                shareIntent,
+                "Share Playlist"
+            )
+        )
+    }
+)
 row.addView(
     button("✎") {
         val input = EditText(this).apply {
