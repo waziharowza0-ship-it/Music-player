@@ -1592,34 +1592,138 @@ private fun showRecentlyPlayed() {
             setPadding(0, 0, 0, dp(10))
         }
 
-    private fun songsView(): View {
-        val col = column()
+    
 
-        col.addView(
-            button("▶  Play all songs") {
-                if (Engine.tracks.isNotEmpty()) {
-                    Engine.playContext(Engine.tracks, 0)
-                    rememberScreen()
-                    openNowPlaying()
-                }
-            },
-            lp(MATCH, WRAP, 0, 10)
-        )
+private fun songsView(): View {
+    val col = column()
 
-        col.addView(
-            button("♫  SCAN MUSIC") { scan() },
-            lp(MATCH, WRAP, 0, 10)
-        )
+    col.addView(
+        label("GOOD MUSIC, GOOD VIBES", 11f, skin.accent, true),
+        lp(MATCH, WRAP, 0, 5)
+    )
 
-        Engine.tracks.forEachIndexed { i, track ->
-            col.addView(
-                songRow(track, Engine.tracks, i),
-                lp(MATCH, WRAP, 0, 8)
-            )
+    col.addView(
+        label("YOUR MUSIC", 27f, skin.text, true),
+        lp(MATCH, WRAP, 0, 4)
+    )
+
+    col.addView(
+        label(
+            "${Engine.tracks.size} songs in your library",
+            12f,
+            skin.sub
+        ),
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    val search = EditText(this).apply {
+        hint = "⌕  Search songs or artists..."
+        textSize = 14f
+        setTextColor(skin.text)
+        setHintTextColor(skin.sub)
+        singleLine = true
+        background = rounded(skin.card, 16)
+        setPadding(dp(15), dp(12), dp(15), dp(12))
+    }
+
+    col.addView(
+        search,
+        lp(MATCH, WRAP, 0, 12)
+    )
+
+    val actions = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
+    actions.addView(
+        button("▶  PLAY ALL") {
+            if (Engine.tracks.isNotEmpty()) {
+                Engine.playContext(Engine.tracks, 0)
+                rememberScreen()
+                openNowPlaying()
+            }
+        },
+        LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+            marginEnd = dp(5)
+        }
+    )
+
+    actions.addView(
+        button("⟳  SCAN") {
+            scan()
+        },
+        LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+            marginStart = dp(5)
+        }
+    )
+
+    col.addView(actions, lp(MATCH, WRAP, 0, 16))
+
+    col.addView(
+        label("ALL TRACKS", 13f, skin.text, true),
+        lp(MATCH, WRAP, 0, 10)
+    )
+
+    val songList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    fun showSongs(query: String) {
+        songList.removeAllViews()
+
+        val filtered = Engine.tracks.filter {
+            it.title.contains(query, ignoreCase = true) ||
+            it.artist.contains(query, ignoreCase = true) ||
+            it.folder.contains(query, ignoreCase = true)
         }
 
-        return scroll(col)
+        if (filtered.isEmpty()) {
+            songList.addView(
+                label(
+                    if (query.isBlank()) "No songs found. Scan your music."
+                    else "No matching songs found.",
+                    13f,
+                    skin.sub
+                ),
+                lp(MATCH, WRAP, 8, 8)
+            )
+        } else {
+            filtered.forEachIndexed { index, track ->
+                songList.addView(
+                    songRow(track, filtered, index),
+                    lp(MATCH, WRAP, 0, 8)
+                )
+            }
+        }
     }
+
+    showSongs("")
+
+    search.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(
+            s: CharSequence?,
+            start: Int,
+            count: Int,
+            after: Int
+        ) {}
+
+        override fun onTextChanged(
+            s: CharSequence?,
+            start: Int,
+            before: Int,
+            count: Int
+        ) {
+            showSongs(s?.toString()?.trim().orEmpty())
+        }
+
+        override fun afterTextChanged(s: android.text.Editable?) {}
+    })
+
+    col.addView(songList)
+
+    return scroll(col)
+}
 
     private fun foldersView(): View {
         val col = column()
