@@ -660,60 +660,122 @@ private fun showAdvancedMenu() {
 
 
     private fun showLibrary() {
-        showingLibrary = true
-        showingNowPlaying = false
-        folder = null
-        largeDeck?.setPlaying(false)
-        largeDeck = null
-        content.removeAllViews()
+    showingLibrary = true
+    showingNowPlaying = false
+    folder = null
+    largeDeck?.setPlaying(false)
+    largeDeck = null
+    content.removeAllViews()
 
-        val col = column()
+    val col = column()
 
-        col.addView(
-            label("MUSIC LIBRARY", 22f, skin.text, true),
-            lp(MATCH, WRAP, 0, 14)
-        )
+    col.addView(
+        label("MUSIC LIBRARY", 24f, skin.text, true),
+        lp(MATCH, WRAP, 0, 6)
+    )
 
-        val choices = listOf(
-            "♫  SONGS" to 0,
-            "▣  FOLDERS" to 1,
-            "♥  FAVORITES" to 2
-        )
+    col.addView(
+        label("YOUR MUSIC COLLECTION", 12f, skin.text).apply {
+            alpha = 0.7f
+        },
+        lp(MATCH, WRAP, 0, 16)
+    )
 
-        choices.forEach { (name, index) ->
-            col.addView(
-                button(name) {
-                    rememberScreen()
-                    showingLibrary = false
-                    showTab(index)
-                },
-                lp(MATCH, WRAP, 0, 10)
-            )
+    fun addLibraryCard(
+        title: String,
+        subtitle: String,
+        action: () -> Unit
+    ) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 18)
+            setPadding(dp(16), dp(16), dp(14), dp(16))
+            minimumHeight = dp(76)
+            elevation = dp(3).toFloat()
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
         }
-        col.addView(
-    button("◷  RECENTLY PLAYED") {
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        info.addView(label(title, 15f, skin.text, true))
+
+        info.addView(
+            label(subtitle, 11f, skin.text).apply {
+                alpha = 0.75f
+                setPadding(0, dp(5), 0, 0)
+            }
+        )
+
+        card.addView(
+            info,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        card.addView(label("›", 28f, skin.accent, true))
+
+        col.addView(card, lp(MATCH, WRAP, bottom = 10))
+    }
+
+    addLibraryCard(
+        "♫  SONGS",
+        "ফোনের সব গান একসাথে",
+    ) {
+        rememberScreen()
+        showingLibrary = false
+        showTab(0)
+    }
+
+    addLibraryCard(
+        "▣  FOLDERS",
+        "ফোল্ডার অনুযায়ী গান শুনুন"
+    ) {
+        rememberScreen()
+        showingLibrary = false
+        showTab(1)
+    }
+
+    addLibraryCard(
+        "♥  FAVORITES",
+        "আপনার পছন্দের গান"
+    ) {
+        rememberScreen()
+        showingLibrary = false
+        showTab(2)
+    }
+
+    addLibraryCard(
+        "◷  RECENTLY PLAYED",
+        "সম্প্রতি শোনা গান"
+    ) {
         rememberScreen()
         showRecentlyPlayed()
-    },
-    lp(MATCH, WRAP, 0, 10)
-)
-col.addView(
-    button("♫  MY PLAYLISTS") {
+    }
+
+    addLibraryCard(
+        "♫  MY PLAYLISTS",
+        "নিজের তৈরি প্লেলিস্ট"
+    ) {
         rememberScreen()
         showPlaylists()
-    },
-    lp(MATCH, WRAP, 0, 10)
-)
-        col.addView(
-            button("＋  SCAN MUSIC") { scan() },
-            lp(MATCH, WRAP, 0, 10)
-        )
-
-        content.addView(
-            scroll(col),
-            FrameLayout.LayoutParams(MATCH, MATCH)
-        )
     }
+
+    addLibraryCard(
+        "＋  SCAN MUSIC",
+        "নতুন গান খুঁজে যোগ করুন"
+    ) {
+        scan()
+    }
+
+    content.addView(
+        scroll(col),
+        FrameLayout.LayoutParams(MATCH, MATCH)
+    )
+}
 private fun showPlaylists() {
     showingLibrary = true
     showingNowPlaying = false
