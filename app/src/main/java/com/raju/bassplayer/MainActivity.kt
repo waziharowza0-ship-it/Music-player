@@ -334,6 +334,7 @@ class MainActivity : ComponentActivity() {
             "Audio & Equalizer",
             "Look & Feel / Theme",
             "Playback Controls",
+            "Sleep Timer",
             "Audio Output",
             "About"
         ).forEach { popup.menu.add(it) }
@@ -363,7 +364,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 "Playback Controls" -> showPlaybackControls()
-
+"Sleep Timer" -> showSleepTimer()
                 "Audio Output" -> AlertDialog.Builder(this)
                     .setTitle("Audio Output")
                     .setMessage(
