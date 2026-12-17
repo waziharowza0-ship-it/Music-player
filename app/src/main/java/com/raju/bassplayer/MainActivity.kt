@@ -430,6 +430,7 @@ class MainActivity : ComponentActivity() {
     dialog.show()
 }
 
+
 private fun showPlaybackSettings() {
     val options = arrayOf(
         "Playback Speed",
