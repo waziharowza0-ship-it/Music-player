@@ -893,8 +893,33 @@ fun playlistTracks(name: String): List<Track> {
         "customPlaylist_$name", emptySet()
     ) ?: emptySet()
 
-    return tracks.filter {
+    val available = tracks.filter {
         songs.contains(it.uri.toString())
+    }
+
+    val savedOrder = prefs.getString(
+        "customPlaylistOrder_$name", null
+    ) ?: return available
+
+    return try {
+        val json = org.json.JSONArray(savedOrder)
+        val remaining = available.associateBy {
+            it.uri.toString()
+        }.toMutableMap()
+
+        val ordered = mutableListOf<Track>()
+
+        for (i in 0 until json.length()) {
+            val uri = json.getString(i)
+            remaining.remove(uri)?.let {
+                ordered.add(it)
+            }
+        }
+
+        ordered.addAll(remaining.values)
+        ordered
+    } catch (e: Exception) {
+        available
     }
 }
 
