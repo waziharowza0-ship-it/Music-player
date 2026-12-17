@@ -324,70 +324,140 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 
-    private fun showSettingsMenu() {
-        val popup = PopupMenu(this, root.getChildAt(0))
+    
+private fun showSettingsMenu() {
+    val sections = arrayOf(
+        "♫  Audio & Sound",
+        "◉  Visualization",
+        "✦  Look & Feel",
+        "▣  Music Library",
+        "▶  Playback",
+        "♫  Audio Output",
+        "☷  Player & Controls",
+        "⚙  Advanced"
+    )
 
-        listOf(
-            "Music Library",
-            "Scan Music",
-            "Visualization & Disc Animation",
-            "Audio & Equalizer",
-            "Look & Feel / Theme",
-            "Playback Controls",
-            "Gapless Playback",
-            "Lyrics ON/OFF",
-            "Sleep Timer",
-            "Audio Output",
-            "About"
-        ).forEach { popup.menu.add(it) }
-
-        popup.setOnMenuItemClickListener {
-            when (it.title.toString()) {
-    "Music Library" -> {
-        rememberScreen()
-        showLibrary()
-    }
-
-    "Lyrics ON/OFF" -> showLyricsToggle()
-
-    "Scan Music" -> scan()
-
-                "Visualization & Disc Animation" -> {
-                    rememberScreen()
-                    showVisualization()
-                }
-
-                "Audio & Equalizer" -> {
+    AlertDialog.Builder(this)
+        .setTitle("RAJU CONTROL CENTER")
+        .setItems(sections) { _, which ->
+            when (which) {
+                0 -> {
                     rememberScreen()
                     showTab(3)
                 }
 
-                "Look & Feel / Theme" -> {
+                1 -> {
+                    rememberScreen()
+                    showVisualization()
+                }
+
+                2 -> {
                     rememberScreen()
                     showTab(4)
                 }
 
-                "Playback Controls" -> showPlaybackControls()
-                "Gapless Playback" -> showGaplessControls()
-"Sleep Timer" -> showSleepTimer()
-                "Audio Output" -> AlertDialog.Builder(this)
-                    .setTitle("Audio Output")
-                    .setMessage(
-                        "Audio output is managed by Android. " +
-                            "Connect Bluetooth or wired audio using phone settings."
-                    )
-                    .setPositiveButton("OK", null).show()
+                3 -> {
+                    rememberScreen()
+                    showLibrary()
+                }
 
-                "About" -> AlertDialog.Builder(this)
-                    .setTitle("MUSIC PLAYER")
-                    .setMessage("Version 2.0\nCreated by RAJU")
-                    .setPositiveButton("OK", null).show()
+                4 -> showPlaybackSettings()
+
+                5 -> showAudioOutputInfo()
+
+                6 -> showPlayerControlsMenu()
+
+                7 -> showAdvancedMenu()
             }
-            true
         }
+        .setNegativeButton("CLOSE", null)
+        .show()
+}
 
-        popup.show()
-    }
+private fun showPlaybackSettings() {
+    val options = arrayOf(
+        "Playback Speed",
+        "Gapless Playback",
+        "Sleep Timer"
+    )
+
+    AlertDialog.Builder(this)
+        .setTitle("PLAYBACK")
+        .setItems(options) { _, which ->
+            when (which) {
+                0 -> showPlaybackControls()
+                1 -> showGaplessControls()
+                2 -> showSleepTimer()
+            }
+        }
+        .setNegativeButton("BACK") { _, _ ->
+            showSettingsMenu()
+        }
+        .show()
+}
+
+private fun showAudioOutputInfo() {
+    AlertDialog.Builder(this)
+        .setTitle("AUDIO OUTPUT")
+        .setMessage(
+            "Audio output is managed by Android.\n\n" +
+            "Bluetooth বা wired headphones ব্যবহার করতে " +
+            "ফোনের Audio Settings খুলুন।"
+        )
+        .setPositiveButton("OK", null)
+        .show()
+}
+
+private fun showPlayerControlsMenu() {
+    val options = arrayOf(
+        "Playback Speed",
+        "Gapless Playback",
+        "Sleep Timer"
+    )
+
+    AlertDialog.Builder(this)
+        .setTitle("PLAYER & CONTROLS")
+        .setItems(options) { _, which ->
+            when (which) {
+                0 -> showPlaybackControls()
+                1 -> showGaplessControls()
+                2 -> showSleepTimer()
+            }
+        }
+        .setNegativeButton("BACK") { _, _ ->
+            showSettingsMenu()
+        }
+        .show()
+}
+
+private fun showAdvancedMenu() {
+    val options = arrayOf(
+        "Lyrics ON / OFF",
+        "Scan Music",
+        "About RAJU"
+    )
+
+    AlertDialog.Builder(this)
+        .setTitle("ADVANCED")
+        .setItems(options) { _, which ->
+            when (which) {
+                0 -> showLyricsToggle()
+                1 -> scan()
+                2 -> {
+                    AlertDialog.Builder(this)
+                        .setTitle("RAJU MUSIC PLAYER")
+                        .setMessage("Version 2.0\nCreated by RAJU")
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+            }
+        }
+        .setNegativeButton("BACK") { _, _ ->
+            showSettingsMenu()
+        }
+        .show()
+}
+
 
     private fun showLibrary() {
         showingLibrary = true
