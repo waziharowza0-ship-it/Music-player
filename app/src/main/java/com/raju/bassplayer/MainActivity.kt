@@ -554,6 +554,75 @@ row.addView(
         FrameLayout.LayoutParams(MATCH, MATCH)
     )
 }
+private fun showPlaylistSongs(name: String) {
+    showingLibrary = true
+    showingNowPlaying = false
+    content.removeAllViews()
+
+    val col = column()
+
+    col.addView(
+        label(name, 22f, skin.text, true),
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    val songs = Engine.playlistTracks(name)
+
+    if (songs.isEmpty()) {
+        col.addView(
+            label("No songs in this playlist", 15f, skin.text),
+            lp(MATCH, WRAP, 0, 12)
+        )
+    }
+
+    songs.forEachIndexed { index, track ->
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card)
+            setPadding(dp(10), dp(8), dp(8), dp(8))
+        }
+
+        row.addView(
+            label(
+                "${track.title}\n${track.artist}",
+                14f,
+                skin.text,
+                true
+            ),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        row.addView(
+            button("▶") {
+                Engine.playContext(songs, index)
+                rememberScreen()
+                openNowPlaying()
+            }
+        )
+
+        row.addView(
+            button("✕") {
+                Engine.removeFromPlaylist(name, track)
+                showPlaylistSongs(name)
+            }
+        )
+
+        col.addView(row, lp(MATCH, WRAP, 0, 8))
+    }
+
+    col.addView(
+        button("← BACK TO PLAYLISTS") {
+            showPlaylists()
+        },
+        lp(MATCH, WRAP, 12, 8)
+    )
+
+    content.addView(
+        scroll(col),
+        FrameLayout.LayoutParams(MATCH, MATCH)
+    )
+}
     private fun showVisualization() {
         showingLibrary = false
         showingNowPlaying = false
