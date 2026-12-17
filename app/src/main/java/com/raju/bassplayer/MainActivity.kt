@@ -335,6 +335,7 @@ class MainActivity : ComponentActivity() {
             "Look & Feel / Theme",
             "Playback Controls",
             "Gapless Playback",
+            "Lyrics ON/OFF",
             "Sleep Timer",
             "Audio Output",
             "About"
@@ -342,12 +343,14 @@ class MainActivity : ComponentActivity() {
 
         popup.setOnMenuItemClickListener {
             when (it.title.toString()) {
-                "Music Library" -> {
-                    rememberScreen()
-                    showLibrary()
-                }
+    "Music Library" -> {
+        rememberScreen()
+        showLibrary()
+    }
 
-                "Scan Music" -> scan()
+    "Lyrics ON/OFF" -> showLyricsToggle()
+
+    "Scan Music" -> scan()
 
                 "Visualization & Disc Animation" -> {
                     rememberScreen()
@@ -1602,6 +1605,20 @@ class MainActivity : ComponentActivity() {
     )
 
     root.addView(controls, lp(MATCH, dp(82), 0, 12))
+    root.addView(
+    button("♪  VIEW LYRICS") {
+        if (prefs.getBoolean("lyrics_enabled", true)) {
+            showLyrics(track)
+        } else {
+            Toast.makeText(
+                this,
+                "Lyrics is OFF",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    },
+    lp(MATCH, dp(48), 0, 10)
+)
 
     val bottom = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -1618,7 +1635,86 @@ class MainActivity : ComponentActivity() {
     return scroll(root)
 }
     private var sleepTimerTask: Runnable? = null
+private fun showLyricsToggle() {
+    val enabled = prefs.getBoolean("lyrics_enabled", true)
 
+    AlertDialog.Builder(this)
+        .setTitle("LYRICS")
+        .setMessage(
+            if (enabled) "Lyrics বর্তমানে চালু আছে।"
+            else "Lyrics বর্তমানে বন্ধ আছে।"
+        )
+        .setPositiveButton(
+            if (enabled) "TURN OFF" else "TURN ON"
+        ) { _, _ ->
+            prefs.edit()
+                .putBoolean("lyrics_enabled", !enabled)
+                .apply()
+
+            Toast.makeText(
+                this,
+                if (enabled) "Lyrics OFF" else "Lyrics ON",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        .setNegativeButton("CLOSE", null)
+        .show()
+}
+
+private fun showLyrics(track: Track) {
+    val loading = ProgressBar(this)
+
+    val dialog = AlertDialog.Builder(this)
+        .setTitle("♪ LYRICS")
+        .setView(loading)
+        .setNegativeButton("CLOSE", null)
+        .create()
+
+    dialog.show()
+
+    LyricsHelper.fetch(
+        track.title,
+        track.artist,
+        Engine.duration()
+    ) { result ->
+
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+
+            if (result == null) {
+                dialog.dismiss()
+
+                AlertDialog.Builder(this)
+                    .setTitle("LYRICS NOT FOUND")
+                    .setMessage(
+                        "এই গানের Lyrics পাওয়া যায়নি।\n" +
+                        "ইন্টারনেট সংযোগ পরীক্ষা করুন।"
+                    )
+                    .setPositiveButton("OK", null)
+                    .show()
+
+                return@runOnUiThread
+            }
+
+            val lyricsText = TextView(this).apply {
+                text = result.lyrics
+                textSize = 16f
+                setTextColor(skin.text)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+            }
+
+            val scrollView = ScrollView(this).apply {
+                addView(lyricsText)
+            }
+
+            dialog.setView(scrollView)
+            dialog.setTitle(
+                if (result.synced) "♪ SYNCED LYRICS"
+                else "♪ LYRICS"
+            )
+        }
+    }
+}
 private fun showSleepTimer() {
     val input = EditText(this).apply {
         hint = "Minutes (e.g. 30)"
