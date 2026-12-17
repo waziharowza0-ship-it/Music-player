@@ -1614,6 +1614,58 @@ class MainActivity : ComponentActivity() {
 
     return scroll(root)
 }
+    private var sleepTimerTask: Runnable? = null
+
+private fun showSleepTimer() {
+    val input = EditText(this).apply {
+        hint = "Minutes (e.g. 30)"
+        inputType = InputType.TYPE_CLASS_NUMBER
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("SLEEP TIMER")
+        .setMessage("গান কত মিনিট পর বন্ধ হবে?")
+        .setView(input)
+        .setPositiveButton("START") { _, _ ->
+            val minutes = input.text.toString().toIntOrNull()
+
+            if (minutes == null || minutes !in 1..1440) {
+                Toast.makeText(
+                    this, "১ থেকে ১৪৪০ মিনিট দিন",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                sleepTimerTask?.let { ui.removeCallbacks(it) }
+
+                val task = Runnable {
+                    Engine.pause()
+                    sleepTimerTask = null
+                    Toast.makeText(
+                        this, "Sleep Timer: Music stopped",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                sleepTimerTask = task
+                ui.postDelayed(task, minutes * 60 * 1000L)
+
+                Toast.makeText(
+                    this, "Timer started: $minutes minutes",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        .setNegativeButton("CANCEL", null)
+        .setNeutralButton("STOP TIMER") { _, _ ->
+            sleepTimerTask?.let { ui.removeCallbacks(it) }
+            sleepTimerTask = null
+            Toast.makeText(
+                this, "Sleep Timer cancelled",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        .show()
+}
 private fun showPlaybackControls() {
     val speeds = arrayOf(
         "0.5x",
