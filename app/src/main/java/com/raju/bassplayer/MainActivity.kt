@@ -466,25 +466,77 @@ private fun showAudioOutputInfo() {
 }
 
 private fun showPlayerControlsMenu() {
-    val options = arrayOf(
-        "Playback Speed",
-        "Gapless Playback",
-        "Sleep Timer"
+    val options = listOf(
+        Triple("◷  PLAYBACK SPEED", "গানের গতি নিয়ন্ত্রণ", 0),
+        Triple("♫  GAPLESS PLAYBACK", "গানের মাঝের বিরতি নিয়ন্ত্রণ", 1),
+        Triple("◉  SLEEP TIMER", "সময় নির্ধারণ করে গান বন্ধ", 2)
     )
 
-    AlertDialog.Builder(this)
-        .setTitle("PLAYER & CONTROLS")
-        .setItems(options) { _, which ->
-            when (which) {
+    val scroll = ScrollView(this)
+
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        setBackgroundColor(skin.bg)
+    }
+
+    lateinit var dialog: AlertDialog
+
+    options.forEach { item ->
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 18)
+            setPadding(dp(16), dp(18), dp(14), dp(18))
+            minimumHeight = dp(76)
+            elevation = dp(3).toFloat()
+            isClickable = true
+            isFocusable = true
+        }
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        info.addView(label(item.first, 14f, skin.text, true))
+
+        info.addView(
+            label(item.second, 11f, skin.text).apply {
+                alpha = 0.75f
+                setPadding(0, dp(5), 0, 0)
+            }
+        )
+
+        card.addView(
+            info,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        card.addView(label("›", 28f, skin.accent, true))
+
+        card.setOnClickListener {
+            dialog.dismiss()
+            when (item.third) {
                 0 -> showPlaybackControls()
                 1 -> showGaplessControls()
                 2 -> showSleepTimer()
             }
         }
+
+        list.addView(card, lp(MATCH, WRAP, bottom = 10))
+    }
+
+    scroll.addView(list)
+
+    dialog = AlertDialog.Builder(this)
+        .setTitle("PLAYER & CONTROLS")
+        .setView(scroll)
         .setNegativeButton("BACK") { _, _ ->
             showSettingsMenu()
         }
-        .show()
+        .create()
+
+    dialog.show()
 }
 
 private fun showAdvancedMenu() {
