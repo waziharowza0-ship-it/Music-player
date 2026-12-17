@@ -600,7 +600,23 @@ private fun showPlaylistSongs(name: String) {
                 openNowPlaying()
             }
         )
+row.addView(
+    button("↑") {
+        if (index > 0) {
+            Engine.reorderPlaylist(name, index, index - 1)
+            showPlaylistSongs(name)
+        }
+    }
+)
 
+row.addView(
+    button("↓") {
+        if (index < songs.lastIndex) {
+            Engine.reorderPlaylist(name, index, index + 1)
+            showPlaylistSongs(name)
+        }
+    }
+)
         row.addView(
             button("✕") {
                 Engine.removeFromPlaylist(name, track)
