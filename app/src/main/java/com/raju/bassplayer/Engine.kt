@@ -924,6 +924,35 @@ fun deletePlaylist(name: String) {
 
     notifyChanged()
 }
+fun reorderPlaylist(
+    name: String,
+    fromIndex: Int,
+    toIndex: Int
+) {
+    val songs = playlistTracks(name).toMutableList()
+
+    if (fromIndex !in songs.indices ||
+        toIndex !in songs.indices
+    ) return
+
+    val moved = songs.removeAt(fromIndex)
+    songs.add(toIndex, moved)
+
+    val orderedUris = org.json.JSONArray()
+
+    songs.forEach {
+        orderedUris.put(it.uri.toString())
+    }
+
+    prefs.edit()
+        .putString(
+            "customPlaylistOrder_$name",
+            orderedUris.toString()
+        )
+        .apply()
+
+    notifyChanged()
+}
     // LISTENERS
 
     fun addListener(l: () -> Unit) {
