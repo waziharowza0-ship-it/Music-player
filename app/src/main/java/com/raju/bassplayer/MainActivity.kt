@@ -2115,41 +2115,98 @@ private fun showSongMenu(track: Track) {
             }.show()
     }
 
-    private fun themeView(): View {
-        val col = column()
+    
+private fun themeView(): View {
+    val col = column()
+    col.setPadding(dp(14), dp(12), dp(14), dp(16))
 
-        col.addView(
-            label("THEMES", 22f, skin.text, true),
-            lp(MATCH, WRAP, 0, 8)
-        )
+    col.addView(
+        label("LOOK & FEEL", 24f, skin.text, true),
+        lp(MATCH, WRAP, 0, 4)
+    )
 
-        SKINS.forEachIndexed { index, item ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = rounded(skin.card, 14)
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                isClickable = true
-                isFocusable = true
-            }
+    col.addView(
+        label("Choose your player style", 13f, skin.sub),
+        lp(MATCH, WRAP, 0, 16)
+    )
 
-            card.addView(
-                label(item.name, 17f, item.accent, true),
-                lp(MATCH, WRAP)
-            )
+    val selectedIndex = prefs.getInt("skin", 0)
 
-            card.setOnClickListener {
-                skin = item
-                prefs.edit().putInt("skin", index).apply()
-                root.setBackgroundColor(skin.bg)
-                applyMiniDiscStyle()
-                showTab(4)
-            }
+    SKINS.forEachIndexed { index, item ->
+        val selected = index == selectedIndex
 
-            col.addView(card, lp(MATCH, WRAP, 0, 8))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(item.card, 18)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            isClickable = true
+            isFocusable = true
         }
 
-        return scroll(col)
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        heading.addView(
+            label(item.name, 17f, item.accent, true),
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        heading.addView(
+            label(
+                if (selected) "✓ SELECTED" else "PREVIEW",
+                11f,
+                item.accent,
+                true
+            )
+        )
+
+        card.addView(heading, lp(MATCH, WRAP))
+
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, dp(4))
+        }
+
+        listOf(item.bg, item.card, item.accent, item.text).forEach { color ->
+            val swatch = View(this).apply {
+                background = rounded(color, 10)
+            }
+            preview.addView(
+                swatch,
+                LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    marginEnd = dp(7)
+                }
+            )
+        }
+
+        card.addView(preview, lp(MATCH, WRAP))
+
+        card.addView(
+            label(
+                if (selected) "Currently active theme" else "Tap to apply this theme",
+                12f,
+                item.sub
+            ),
+            lp(MATCH, WRAP, 0, 4)
+        )
+
+        card.setOnClickListener {
+            skin = item
+            prefs.edit().putInt("skin", index).apply()
+            root.setBackgroundColor(skin.bg)
+            applyMiniDiscStyle()
+            showTab(4)
+        }
+
+        col.addView(card, lp(MATCH, WRAP, 0, 10))
     }
+
+    return scroll(col)
+}
+
 
     private fun applyMiniDiscStyle() {
         refreshHomePlayer()
