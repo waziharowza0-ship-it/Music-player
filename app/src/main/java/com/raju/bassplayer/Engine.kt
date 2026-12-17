@@ -525,6 +525,23 @@ object Engine {
         notifyChanged()
     }
 
+    fun playbackSpeed(): Float {
+    return try {
+        player.playbackParameters.speed
+    } catch (_: Exception) {
+        1f
+    }
+}
+
+fun setPlaybackSpeed(speed: Float) {
+    val value = speed.coerceIn(0.5f, 2f)
+    try {
+        player.playbackParameters =
+            PlaybackParameters(value, 1f)
+        prefs.edit().putFloat("playbackSpeed", value).apply()
+        notifyChanged()
+    } catch (_: Exception) {}
+}
     fun seekTo(ms: Int) {
         try {
             player.seekTo(ms.coerceAtLeast(0).toLong())
