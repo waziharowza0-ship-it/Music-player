@@ -1617,7 +1617,40 @@ class MainActivity : ComponentActivity() {
 
     return scroll(root)
 }
+private fun showPlaybackControls() {
+    val speeds = arrayOf(
+        "0.5x",
+        "0.75x",
+        "1.0x (Normal)",
+        "1.25x",
+        "1.5x",
+        "1.75x",
+        "2.0x"
+    )
 
+    val values = floatArrayOf(
+        0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f
+    )
+
+    val current = Engine.playbackSpeed()
+    val selected = values.indices.minByOrNull {
+        kotlin.math.abs(values[it] - current)
+    } ?: 2
+
+    AlertDialog.Builder(this)
+        .setTitle("PLAYBACK SPEED")
+        .setSingleChoiceItems(speeds, selected) { dialog, which ->
+            Engine.setPlaybackSpeed(values[which])
+            Toast.makeText(
+                this,
+                "Playback speed: ${speeds[which]}",
+                Toast.LENGTH_SHORT
+            ).show()
+            dialog.dismiss()
+        }
+        .setNegativeButton("CLOSE", null)
+        .show()
+}
     private fun formatTime(ms: Int): String {
         val total = (ms / 1000).coerceAtLeast(0)
         val minutes = total / 60
