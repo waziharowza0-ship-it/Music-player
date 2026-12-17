@@ -2471,7 +2471,7 @@ val artworkCard = LinearLayout(this).apply {
 
     val deck = DeckAnimationView(this).apply {
         setStyle(miniAnimationStyle)
-        setArtwork(artwork(track))
+        setArtwork(null)
         setPlaying(Engine.isPlaying)
     }
     largeDeck = deck
