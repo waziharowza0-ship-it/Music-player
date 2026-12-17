@@ -1067,251 +1067,279 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun equalizerView(): View {
-        val col = column()
+    val col = column()
+    col.setPadding(dp(14), dp(12), dp(14), dp(20))
 
-        col.addView(
-            label("Audio Effects", 22f, skin.text, true)
+    fun section(title: String, subtitle: String = "") {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(skin.card, 16)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+
+        card.addView(
+            label(title, 17f, skin.text, true),
+            lp(MATCH, WRAP)
         )
 
-        col.addView(
-            label("Bass Boost", 18f, skin.text, true),
-            lp(MATCH, WRAP, 12, 4)
-        )
+        if (subtitle.isNotBlank()) {
+            card.addView(
+                label(subtitle, 11f, skin.sub),
+                lp(MATCH, WRAP, 0, 3)
+            )
+        }
 
-        col.addView(
-            button(
-                if (Engine.isBassEnabled())
-                    "Bass Boost: ON" else "Bass Boost: OFF"
+        col.addView(card, lp(MATCH, WRAP, 0, 10))
+    }
+
+    col.addView(
+        label("AUDIO CONTROL CENTER", 12f, skin.sub, true),
+        lp(MATCH, WRAP, 2, 4)
+    )
+
+    col.addView(
+        label("Sound & Equalizer", 25f, skin.text, true),
+        lp(MATCH, WRAP, 2, 14)
+    )
+
+    section("BASS BOOST", "Deep low-frequency enhancement")
+
+    col.addView(
+        button(
+            if (Engine.isBassEnabled()) "●  BASS BOOST ON"
+            else "○  BASS BOOST OFF"
+        ) {
+            Engine.toggleBass()
+            showTab(3)
+        },
+        lp(MATCH, dp(46), 0, 4)
+    )
+
+    col.addView(
+        label(
+            if (Engine.bassAvailable()) "Bass effect available"
+            else "Play music to activate bass effect",
+            11f, skin.sub
+        ),
+        lp(MATCH, WRAP, 4, 2)
+    )
+
+    val bassBar = SeekBar(this).apply {
+        max = 1000
+        progress = Engine.bassValue().coerceIn(0, 1000)
+    }
+
+    bassBar.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
             ) {
-                Engine.toggleBass()
-                showTab(3)
-            },
-            lp(MATCH, WRAP, 0, 4)
-        )
+                if (fromUser) Engine.setBassStrength(progress)
+            }
 
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+    )
+
+    col.addView(bassBar, lp(MATCH, WRAP, 0, 14))
+
+    section("3D VIRTUALIZER", "Wider stereo sound experience")
+
+    col.addView(
+        button(
+            if (Engine.isVirtualizerEnabled())
+                "●  3D VIRTUALIZER ON"
+            else "○  3D VIRTUALIZER OFF"
+        ) {
+            Engine.toggleVirtualizer()
+            showTab(3)
+        },
+        lp(MATCH, dp(46), 0, 4)
+    )
+
+    col.addView(
+        label(
+            if (Engine.virtualizerAvailable())
+                "Virtualizer effect available"
+            else "Play music to activate 3D effect",
+            11f, skin.sub
+        ),
+        lp(MATCH, WRAP, 4, 2)
+    )
+
+    val virtualizerBar = SeekBar(this).apply {
+        max = 1000
+        progress = Engine.virtualizerValue().coerceIn(0, 1000)
+    }
+
+    virtualizerBar.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                if (fromUser) {
+                    Engine.setVirtualizerStrength(progress)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+    )
+
+    col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
+
+    section("10-BAND EQUALIZER", "Fine tune your music sound")
+
+    col.addView(
+        button(
+            if (Engine.isEqEnabled())
+                "●  EQUALIZER ENABLED"
+            else "○  EQUALIZER DISABLED"
+        ) {
+            Engine.toggleEq()
+            showTab(3)
+        },
+        lp(MATCH, dp(46), 0, 8)
+    )
+
+    if (!Engine.eqAvailable() || Engine.eqBands() == 0) {
         col.addView(
             label(
-                if (Engine.bassAvailable())
-                    "Bass effect active"
-                else "Play a song to activate Bass Boost",
-                12f, skin.sub
-            )
+                "Play a song to activate the equalizer.",
+                13f, skin.sub
+            ),
+            lp(MATCH, WRAP, 4, 8)
         )
-
-        val bassBar = SeekBar(this).apply {
-            max = 1000
-            progress = Engine.bassValue().coerceIn(0, 1000)
-        }
-
-        bassBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
-                ) {
-                    if (fromUser) Engine.setBassStrength(progress)
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            }
-        )
-
-        col.addView(bassBar, lp(MATCH, WRAP, 0, 12))
-
-        col.addView(
-            label("3D Virtualizer", 18f, skin.text, true)
-        )
-
-        col.addView(
-            button(
-                if (Engine.isVirtualizerEnabled())
-                    "3D Virtualizer: ON"
-                else "3D Virtualizer: OFF"
-            ) {
-                Engine.toggleVirtualizer()
-                showTab(3)
-            },
-            lp(MATCH, WRAP, 0, 4)
-        )
-
-        col.addView(
-            label(
-                if (Engine.virtualizerAvailable())
-                    "3D effect active"
-                else "Play a song to activate 3D Virtualizer",
-                12f, skin.sub
-            )
-        )
-
-        val virtualizerBar = SeekBar(this).apply {
-            max = 1000
-            progress = Engine.virtualizerValue().coerceIn(0, 1000)
-        }
-
-        virtualizerBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
-                ) {
-                    if (fromUser) {
-                        Engine.setVirtualizerStrength(progress)
-                    }
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            }
-        )
-
-        col.addView(
-            virtualizerBar,
-            lp(MATCH, WRAP, 0, 14)
-        )
-
-        col.addView(
-            label("Equalizer", 22f, skin.text, true)
-        )
-
-        col.addView(
-            button(
-                if (Engine.isEqEnabled())
-                    "Equalizer: ON" else "Equalizer: OFF"
-            ) {
-                Engine.toggleEq()
-                showTab(3)
-            },
-            lp(MATCH, WRAP, 0, 12)
-        )
-
-        if (!Engine.eqAvailable() || Engine.eqBands() == 0) {
-            col.addView(
-                label(
-                    "Play a song to activate the equalizer.",
-                    14f, skin.sub
-                )
-            )
-            return scroll(col)
-        }
-
-        col.addView(
-            button("＋  SAVE MY EQ PRESET") {
-                showSavePresetDialog()
-            },
-            lp(MATCH, WRAP, 0, 12)
-        )
-
-        col.addView(
-            label("Presets", 17f, skin.text, true),
-            lp(MATCH, WRAP, 0, 8)
-        )
-
-        val presetNames = Engine.eqPresetNames()
-
-        presetNames.forEachIndexed { index, name ->
-            val custom = name.startsWith("★ ")
-            val cleanName = if (custom) {
-                name.removePrefix("★ ")
-            } else name
-
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-
-            row.addView(
-                button(name) {
-                    if (custom) {
-                        val loaded = Engine.loadEqPreset(cleanName)
-                        Toast.makeText(
-                            this,
-                            if (loaded) "Preset loaded"
-                            else "Preset not found",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else {
-                        Engine.usePreset(index)
-                    }
-
-                    showTab(3)
-                },
-                                LinearLayout.LayoutParams(0, WRAP, 1f)
-            )
-
-            if (custom) {
-                row.addView(
-                    button("✕") {
-                        AlertDialog.Builder(this)
-                            .setTitle("Delete preset?")
-                            .setMessage(cleanName)
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Delete") { _, _ ->
-                                Engine.deleteEqPreset(cleanName)
-                                showTab(3)
-                            }.show()
-                    }
-                )
-            }
-
-            col.addView(row, lp(MATCH, WRAP, 0, 6))
-        }
-
-        col.addView(
-            label("10-Band Equalizer", 20f, skin.text, true),
-            lp(MATCH, WRAP, 16, 8)
-        )
-
-        val range = Engine.eqRange()
-
-        for (i in 0 until Engine.eqBands()) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-
-            row.addView(
-                label("${Engine.eqHz(i)} Hz", 12f, skin.sub),
-                LinearLayout.LayoutParams(dp(65), WRAP)
-            )
-
-            val seek = SeekBar(this).apply {
-                max = range[1] - range[0]
-                progress = (Engine.eqLevel(i) - range[0])
-                    .coerceIn(0, max)
-            }
-
-            seek.setOnSeekBarChangeListener(
-                object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(
-                        seekBar: SeekBar?, progress: Int, fromUser: Boolean
-                    ) {
-                        if (fromUser) {
-                            Engine.setEqBand(i, progress + range[0])
-                        }
-                    }
-
-                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-                }
-            )
-
-            row.addView(
-                seek,
-                LinearLayout.LayoutParams(0, WRAP, 1f)
-            )
-
-            col.addView(row, lp(MATCH, WRAP, 0, 5))
-        }
-
-        col.addView(
-            button("RESET EQ") {
-                Engine.resetEq()
-                showTab(3)
-            },
-            lp(MATCH, WRAP, 12, 10)
-        )
-
         return scroll(col)
     }
+
+    col.addView(
+        button("＋  SAVE MY EQ PRESET") {
+            showSavePresetDialog()
+        },
+        lp(MATCH, dp(46), 0, 12)
+    )
+
+    section("SOUND PRESETS", "Choose your preferred sound profile")
+
+    val presetNames = Engine.eqPresetNames()
+
+    presetNames.forEachIndexed { index, name ->
+        val custom = name.startsWith("★ ")
+        val cleanName = if (custom) {
+            name.removePrefix("★ ")
+        } else {
+            name
+        }
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 12)
+            setPadding(dp(8), dp(3), dp(5), dp(3))
+        }
+
+        row.addView(
+            button(name) {
+                if (custom) {
+                    val loaded = Engine.loadEqPreset(cleanName)
+                    Toast.makeText(
+                        this,
+                        if (loaded) "Preset loaded"
+                        else "Preset not found",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Engine.usePreset(index)
+                }
+                showTab(3)
+            },
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        if (custom) {
+            row.addView(
+                button("✕") {
+                    AlertDialog.Builder(this)
+                        .setTitle("Delete preset?")
+                        .setMessage(cleanName)
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            Engine.deleteEqPreset(cleanName)
+                            showTab(3)
+                        }
+                        .show()
+                }
+            )
+        }
+
+        col.addView(row, lp(MATCH, WRAP, 0, 4))
+    }
+
+    section("FREQUENCY CONTROL", "Adjust each frequency band")
+
+    val range = Engine.eqRange()
+
+    for (i in 0 until Engine.eqBands()) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 10)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+        }
+
+        row.addView(
+            label("${Engine.eqHz(i)} Hz", 12f, skin.text, true),
+            LinearLayout.LayoutParams(dp(65), WRAP)
+        )
+
+        val seek = SeekBar(this).apply {
+            max = range[1] - range[0]
+            progress = (Engine.eqLevel(i) - range[0])
+                .coerceIn(0, max)
+        }
+
+        seek.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    if (fromUser) {
+                        Engine.setEqBand(i, progress + range[0])
+                    }
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            }
+        )
+
+        row.addView(
+            seek,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        col.addView(row, lp(MATCH, WRAP, 0, 4))
+    }
+
+    col.addView(
+        button("↺  RESET EQUALIZER") {
+            Engine.resetEq()
+            showTab(3)
+        },
+        lp(MATCH, dp(48), 0, 14)
+    )
+
+    return scroll(col)
+}
 
     private fun showSavePresetDialog() {
         val input = EditText(this).apply {
