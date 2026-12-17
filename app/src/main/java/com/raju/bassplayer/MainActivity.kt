@@ -717,6 +717,20 @@ private fun showRecentlyPlayed() {
     )
 
     val songs = Engine.recentlyPlayedTracks()
+    col.addView(
+    button("🗑 CLEAR RECENTLY PLAYED") {
+        AlertDialog.Builder(this)
+            .setTitle("CLEAR HISTORY?")
+            .setMessage("Remove all recently played songs?")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("CLEAR") { _, _ ->
+                Engine.clearRecentlyPlayed()
+                showRecentlyPlayed()
+            }
+            .show()
+    },
+    lp(MATCH, WRAP, 0, 10)
+)
 
     if (songs.isEmpty()) {
         col.addView(
