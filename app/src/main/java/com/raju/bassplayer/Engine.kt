@@ -1037,6 +1037,26 @@ fun reorderPlaylist(
 
     notifyChanged()
 }
+fun recentlyPlayedTracks(): List<Track> {
+    val recent = try {
+        org.json.JSONArray(
+            prefs.getString("recentlyPlayed", "[]")
+        )
+    } catch (e: Exception) {
+        org.json.JSONArray()
+    }
+
+    val result = mutableListOf<Track>()
+
+    for (i in 0 until recent.length()) {
+        val uri = recent.optString(i)
+        tracks.find { it.uri.toString() == uri }?.let {
+            result.add(it)
+        }
+    }
+
+    return result
+}
     // LISTENERS
 
     fun addListener(l: () -> Unit) {
