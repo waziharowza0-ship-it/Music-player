@@ -691,129 +691,165 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildPlayer(): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(skin.card, 16)
-            setPadding(dp(7), dp(6), dp(7), dp(6))
-            minimumHeight = dp(68)
-        }
-
-        val liveMode = prefs.getBoolean("live_visualization_mode", false)
-
-        if (liveMode) {
-            miniDeck?.setPlaying(false)
-            miniDeck = null
-            miniDiscContainer = null
-
-            homeLiveVisualizer = LiveVisualizerView(this).apply {
-                setStyle(
-                    prefs.getInt("live_visualizer_style", 0).coerceIn(0, 11)
-                )
-                setAudioSessionId(Engine.audioSessionId())
-                setPlaying(Engine.isPlaying)
-            }
-
-            card.addView(
-                homeLiveVisualizer,
-                LinearLayout.LayoutParams(dp(58), dp(58))
-            )
-        } else {
-            homeLiveVisualizer?.setPlaying(false)
-            homeLiveVisualizer = null
-
-            miniDiscContainer = FrameLayout(this)
-
-            miniDeck = DeckAnimationView(this).apply {
-                setStyle(miniAnimationStyle)
-                setArtwork(Engine.currentTrack()?.let { artwork(it) })
-                setPlaying(Engine.isPlaying)
-            }
-
-            miniDiscContainer?.addView(
-                miniDeck,
-                FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER)
-            )
-
-            card.addView(
-                miniDiscContainer,
-                LinearLayout.LayoutParams(dp(58), dp(58))
-            )
-        }
-
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(9), 0, dp(4), 0)
-        }
-
-        nowTitle = label("Choose a song", 12f, skin.text, true).apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-
-        nowArtist = label("MUSIC PLAYER", 10f, skin.sub).apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }
-
-        info.addView(nowTitle)
-        info.addView(nowArtist)
-
-        info.setOnClickListener {
-            rememberScreen()
-            openNowPlaying()
-        }
-
-        card.addView(
-            info,
-            LinearLayout.LayoutParams(0, MATCH, 1f)
-        )
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-
-        bShuffle = control("⇄", 13f) { Engine.toggleShuffle() }
-        val prev = control("‹", 20f) { Engine.prev() }
-
-        bPlay = control(
-            if (Engine.isPlaying) "Ⅱ" else "▶", 18f
-        ) { Engine.toggle() }
-
-        val next = control("›", 20f) { Engine.next() }
-        bRepeat = control("↻", 13f) { Engine.cycleRepeat() }
-
-        bFav = control("♡", 15f) {
-            Engine.currentTrack()?.let { Engine.toggleFav(it) }
-        }
-
-        listOf(
-            bShuffle, prev, bPlay, next, bRepeat, bFav
-        ).forEach {
-            it.setPadding(dp(3), dp(7), dp(3), dp(7))
-            controls.addView(
-                it,
-                LinearLayout.LayoutParams(0, dp(48), 1f)
-            )
-        }
-
-        card.addView(
-            controls,
-            LinearLayout.LayoutParams(dp(174), dp(48))
-        )
-
-        card.setOnClickListener {
-            rememberScreen()
-            openNowPlaying()
-        }
-
-        return card
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = rounded(skin.card, 18)
+        setPadding(dp(9), dp(8), dp(9), dp(8))
+        minimumHeight = dp(82)
+        elevation = dp(3).toFloat()
     }
 
+    val liveMode = prefs.getBoolean("live_visualization_mode", false)
+
+    if (liveMode) {
+        miniDeck?.setPlaying(false)
+        miniDeck = null
+        miniDiscContainer = null
+
+        homeLiveVisualizer = LiveVisualizerView(this).apply {
+            setStyle(
+                prefs.getInt("live_visualizer_style", 0).coerceIn(0, 11)
+            )
+            setAudioSessionId(Engine.audioSessionId())
+            setPlaying(Engine.isPlaying)
+        }
+
+        card.addView(
+            homeLiveVisualizer,
+            LinearLayout.LayoutParams(dp(62), dp(62))
+        )
+    } else {
+        homeLiveVisualizer?.setPlaying(false)
+        homeLiveVisualizer = null
+
+        miniDiscContainer = FrameLayout(this).apply {
+            background = rounded(skin.bg, 14)
+            clipToOutline = true
+        }
+
+        miniDeck = DeckAnimationView(this).apply {
+            setStyle(miniAnimationStyle)
+            setArtwork(Engine.currentTrack()?.let { artwork(it) })
+            setPlaying(Engine.isPlaying)
+        }
+
+        miniDiscContainer?.addView(
+            miniDeck,
+            FrameLayout.LayoutParams(
+                dp(62),
+                dp(62),
+                Gravity.CENTER
+            )
+        )
+
+        card.addView(
+            miniDiscContainer,
+            LinearLayout.LayoutParams(dp(62), dp(62))
+        )
+    }
+
+    val info = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(10), 0, dp(4), 0)
+    }
+
+    nowTitle = label("Choose a song", 13f, skin.text, true).apply {
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+
+    nowArtist = label("RAJU MUSIC PLAYER", 10f, skin.sub).apply {
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+
+    info.addView(nowTitle, lp(MATCH, WRAP, 0, 3))
+    info.addView(nowArtist, lp(MATCH, WRAP))
+
+    info.setOnClickListener {
+        rememberScreen()
+        openNowPlaying()
+    }
+
+    card.addView(
+        info,
+        LinearLayout.LayoutParams(0, MATCH, 1f)
+    )
+
+    val controls = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
+    bShuffle = control("⇄", 12f) {
+        Engine.toggleShuffle()
+    }
+
+    val prev = control("⏮", 17f) {
+        Engine.prev()
+    }
+
+    bPlay = control(
+        if (Engine.isPlaying) "Ⅱ" else "▶",
+        20f
+    ) {
+        Engine.toggle()
+        bPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+        miniDeck?.setPlaying(Engine.isPlaying)
+        homeLiveVisualizer?.setPlaying(Engine.isPlaying)
+    }
+
+    val next = control("⏭", 17f) {
+        Engine.next()
+    }
+
+    bRepeat = control("↻", 12f) {
+        Engine.cycleRepeat()
+    }
+
+    bFav = control("♡", 14f) {
+        Engine.currentTrack()?.let {
+            Engine.toggleFav(it)
+        }
+    }
+
+    listOf(
+        bShuffle,
+        prev,
+        bPlay,
+        next,
+        bRepeat,
+        bFav
+    ).forEachIndexed { index, view ->
+        view.setPadding(dp(2), dp(5), dp(2), dp(5))
+
+        controls.addView(
+            view,
+            LinearLayout.LayoutParams(
+                0,
+                dp(48),
+                if (index == 2) 1.25f else 0.85f
+            )
+        )
+    }
+
+    card.addView(
+        controls,
+        LinearLayout.LayoutParams(dp(158), dp(52))
+    )
+
+    card.setOnClickListener {
+        rememberScreen()
+        openNowPlaying()
+    }
+
+    return card
+ }
+        
     private fun refreshHomePlayer() {
         if (!::root.isInitialized || root.childCount < 3) return
 
