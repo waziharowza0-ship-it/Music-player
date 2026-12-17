@@ -835,7 +835,95 @@ object Engine {
             }
         }.start()
     }
+// CUSTOM PLAYLISTS
 
+private fun playlistNames(): MutableSet<String> {
+    return HashSet(
+        prefs.getStringSet("customPlaylistNames", emptySet())
+            ?: emptySet()
+    )
+}
+
+fun customPlaylistNames(): List<String> {
+    return playlistNames().sorted()
+}
+
+fun createPlaylist(name: String): Boolean {
+    val cleanName = name.trim()
+
+    if (cleanName.isEmpty() || cleanName.length > 40) {
+        return false
+    }
+
+    val names = playlistNames()
+
+    if (names.contains(cleanName)) return false
+
+    names.add(cleanName)
+
+    prefs.edit()
+        .putStringSet("customPlaylistNames", names)
+        .putStringSet("customPlaylist_$cleanName", emptySet())
+        .apply()
+
+    notifyChanged()
+    return true
+}
+
+fun addToPlaylist(name: String, track: Track): Boolean {
+    if (!playlistNames().contains(name)) return false
+
+    val songs = HashSet(
+        prefs.getStringSet("customPlaylist_$name", emptySet())
+            ?: emptySet()
+    )
+
+    songs.add(track.uri.toString())
+
+    prefs.edit()
+        .putStringSet("customPlaylist_$name", songs)
+        .apply()
+
+    notifyChanged()
+    return true
+}
+
+fun playlistTracks(name: String): List<Track> {
+    val songs = prefs.getStringSet(
+        "customPlaylist_$name", emptySet()
+    ) ?: emptySet()
+
+    return tracks.filter {
+        songs.contains(it.uri.toString())
+    }
+}
+
+fun removeFromPlaylist(name: String, track: Track) {
+    val songs = HashSet(
+        prefs.getStringSet("customPlaylist_$name", emptySet())
+            ?: emptySet()
+    )
+
+    songs.remove(track.uri.toString())
+
+    prefs.edit()
+        .putStringSet("customPlaylist_$name", songs)
+        .apply()
+
+    notifyChanged()
+}
+
+fun deletePlaylist(name: String) {
+    val names = playlistNames()
+    names.remove(name)
+
+    prefs.edit()
+        .putStringSet("customPlaylistNames", names)
+        .remove("customPlaylist_$name")
+        .apply()
+
+    notifyChanged()
+}
     // LISTENERS
 
     fun addListener(l: () -> Unit) {
