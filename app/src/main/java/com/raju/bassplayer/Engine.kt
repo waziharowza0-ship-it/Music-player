@@ -17,8 +17,8 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 
@@ -47,7 +47,6 @@ object Engine {
     private var bassStrength = 500
     private var virtualizerStrength = 400
 
-    // AUDIO SESSION
     private var outputAudioSessionId = 0
 
     fun audioSessionId(): Int = outputAudioSessionId
@@ -89,19 +88,6 @@ object Engine {
     private var errors = 0
     private var gaplessEnabled = true
 
-fun isGaplessEnabled(): Boolean = gaplessEnabled
-
-fun toggleGapless() {
-    gaplessEnabled = !gaplessEnabled
-    prefs.edit().putBoolean("gaplessEnabled", gaplessEnabled).apply()
-    player.repeatMode = when (repeat) {
-        1 -> Player.REPEAT_MODE_ALL
-        2 -> Player.REPEAT_MODE_ONE
-        else -> Player.REPEAT_MODE_OFF
-    }
-    notifyChanged()
-}
-
     var repeat = 0
         private set
 
@@ -110,6 +96,26 @@ fun toggleGapless() {
 
     val isPlaying: Boolean
         get() = if (::player.isInitialized) player.isPlaying else false
+
+    fun isGaplessEnabled(): Boolean = gaplessEnabled
+
+    fun toggleGapless() {
+        if (!::player.isInitialized) return
+
+        val currentPosition = position().toLong()
+        val wasPlaying = player.isPlaying
+
+        gaplessEnabled = !gaplessEnabled
+        prefs.edit()
+            .putBoolean("gaplessEnabled", gaplessEnabled)
+            .apply()
+
+        if (queue.isNotEmpty() && pos in queue.indices) {
+            load(currentPosition, wasPlaying)
+        }
+
+        notifyChanged()
+    }
 
     fun init(c: Context) {
         if (::app.isInitialized) return
@@ -161,7 +167,7 @@ fun toggleGapless() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (isPlaying) {
+                if (isPlaying && !gaplessEnabled) {
                     startFadeMonitor()
                 } else {
                     fadeMonitor?.let { main.removeCallbacks(it) }
@@ -169,34 +175,26 @@ fun toggleGapless() {
                 }
                 notifyChanged()
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-    if (isPlaying) {
-        startFadeMonitor()
-    } else {
-        fadeMonitor?.let { main.removeCallbacks(it) }
-        fadeMonitor = null
-    }
-    notifyChanged()
-}
 
-override fun onMediaItemTransition(
-    mediaItem: MediaItem?,
-    reason: Int
-) {
-    val index = player.currentMediaItemIndex
-    if (index in queue.indices) {
-        pos = index
-        notifyChanged()
-    }
-}
-})
-}
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int
+            ) {
+                if (gaplessEnabled) {
+                    val index = player.currentMediaItemIndex
+                    if (index in queue.indices) {
+                        pos = index
+                        notifyChanged()
+                    }
+                }
+            }
         })
     }
 
     // FADE MONITOR
 
     private fun startFadeMonitor() {
+        if (gaplessEnabled) return
         if (fadeMonitor != null) return
 
         val task = object : Runnable {
@@ -206,11 +204,16 @@ override fun onMediaItemTransition(
                     return
                 }
 
+                if (gaplessEnabled) {
+                    player.volume = 1f
+                    fadeMonitor = null
+                    return
+                }
+
                 try {
                     val duration = player.duration
                     val position = player.currentPosition
 
-                    // FADE IN
                     if (fadeInStartedAt > 0L) {
                         val elapsed =
                             SystemClock.elapsedRealtime() - fadeInStartedAt
@@ -225,10 +228,7 @@ override fun onMediaItemTransition(
                             player.volume = 1f
                             fadeInStartedAt = 0L
                         }
-                    }
-
-                    // FADE OUT
-                    else if (
+                    } else if (
                         duration > 0 &&
                         repeat != 2 &&
                         (pos + 1 < queue.size || repeat == 1)
@@ -534,45 +534,57 @@ override fun onMediaItemTransition(
         load()
     }
 
-    private fun load() {
-    if (queue.isEmpty() || pos !in queue.indices) return
+    private fun load(
+        startPositionMs: Long = 0L,
+        autoplay: Boolean = true
+    ) {
+        if (queue.isEmpty() || pos !in queue.indices) return
 
-    try {
-        fadeMonitor?.let { main.removeCallbacks(it) }
-        fadeMonitor = null
-        fadeInStartedAt = 0L
+        try {
+            fadeMonitor?.let { main.removeCallbacks(it) }
+            fadeMonitor = null
+            fadeInStartedAt = 0L
 
-        player.volume = 1f
+            if (gaplessEnabled) {
+                player.volume = 1f
 
-        if (gaplessEnabled) {
-            val items = queue.map {
-                MediaItem.fromUri(it.uri)
+                val items = queue.map {
+                    MediaItem.fromUri(it.uri)
+                }
+
+                player.setMediaItems(items, pos, startPositionMs)
+            } else {
+                player.volume = if (autoplay) 0f else 1f
+
+                player.setMediaItem(
+                    MediaItem.fromUri(queue[pos].uri),
+                    startPositionMs
+                )
+
+                if (autoplay) {
+                    fadeInStartedAt = SystemClock.elapsedRealtime()
+                }
             }
 
-            player.setMediaItems(items, pos, 0L)
-        } else {
-            player.setMediaItem(
-                MediaItem.fromUri(queue[pos].uri)
-            )
+            player.repeatMode = when (repeat) {
+                1 -> Player.REPEAT_MODE_ALL
+                2 -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+
+            player.playWhenReady = autoplay
+            player.prepare()
+
+            if (autoplay && !gaplessEnabled) {
+                startFadeMonitor()
+            }
+        } catch (_: Exception) {
+            skipOnError()
         }
 
-        player.repeatMode = when (repeat) {
-            1 -> Player.REPEAT_MODE_ALL
-            2 -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
-        }
-
-        player.prepare()
-        player.playWhenReady = true
-
-    } catch (_: Exception) {
-        skipOnError()
+        PlayerService.start(app)
+        notifyChanged()
     }
-
-    PlayerService.start(app)
-    notifyChanged()
-}
-    
 
     private fun skipOnError() {
         errors++
@@ -593,27 +605,29 @@ override fun onMediaItemTransition(
     }
 
     private fun onCompletion() {
-    if (!gaplessEnabled) {
-        when {
-            repeat == 2 -> {
-                player.seekTo(0)
-                player.play()
-            }
-            pos + 1 < queue.size -> {
-                pos++
-                errors = 0
-                load()
-            }
-            repeat == 1 -> {
-                pos = 0
-                errors = 0
-                load()
+        if (!gaplessEnabled) {
+            when {
+                repeat == 2 -> {
+                    player.seekTo(0)
+                    player.play()
+                }
+
+                pos + 1 < queue.size -> {
+                    pos++
+                    errors = 0
+                    load()
+                }
+
+                repeat == 1 -> {
+                    pos = 0
+                    errors = 0
+                    load()
+                }
             }
         }
-    }
 
-    notifyChanged()
-}
+        notifyChanged()
+    }
 
     fun next() {
         if (queue.isEmpty()) return
@@ -684,10 +698,19 @@ override fun onMediaItemTransition(
     }
 
     fun toggleShuffle() {
-        shuffle = !shuffle
-        prefs.edit().putBoolean("shuffle", shuffle).apply()
+        if (queue.isEmpty()) {
+            shuffle = !shuffle
+            prefs.edit().putBoolean("shuffle", shuffle).apply()
+            notifyChanged()
+            return
+        }
 
         val current = currentTrack()
+        val currentPosition = position().toLong()
+        val wasPlaying = player.isPlaying
+
+        shuffle = !shuffle
+        prefs.edit().putBoolean("shuffle", shuffle).apply()
 
         if (current != null && context.isNotEmpty()) {
             if (shuffle) {
@@ -698,23 +721,27 @@ override fun onMediaItemTransition(
                 queue = context
                 pos = context.indexOf(current).coerceAtLeast(0)
             }
+
+            load(currentPosition, wasPlaying)
         }
 
         notifyChanged()
     }
 
     fun cycleRepeat() {
-    repeat = (repeat + 1) % 3
-    prefs.edit().putInt("repeat", repeat).apply()
+        repeat = (repeat + 1) % 3
+        prefs.edit().putInt("repeat", repeat).apply()
 
-    player.repeatMode = when (repeat) {
-        1 -> Player.REPEAT_MODE_ALL
-        2 -> Player.REPEAT_MODE_ONE
-        else -> Player.REPEAT_MODE_OFF
+        if (::player.isInitialized) {
+            player.repeatMode = when (repeat) {
+                1 -> Player.REPEAT_MODE_ALL
+                2 -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+
+        notifyChanged()
     }
-
-    notifyChanged()
-}
 
     // FAVORITES
 
