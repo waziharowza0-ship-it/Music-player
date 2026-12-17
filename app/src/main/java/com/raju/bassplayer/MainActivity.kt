@@ -923,8 +923,7 @@ class MainActivity : ComponentActivity() {
         } else {
             col.addView(
                 button("← Back to folders") {
-                    if (!goBackToPreviousScreen()
-                    ()) {
+                    if (!goBackToPreviousScreen()) {
                         folder = null
                         showTab(1)
                     }
