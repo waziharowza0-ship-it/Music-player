@@ -520,6 +520,32 @@ object Engine {
         if (list.isEmpty() || start !in list.indices) return
 
         context = list
+        val recent = try {
+    org.json.JSONArray(
+        prefs.getString("recentlyPlayed", "[]")
+    )
+} catch (e: Exception) {
+    org.json.JSONArray()
+}
+
+val recentList = mutableListOf<String>()
+recentList.add(list[start].uri.toString())
+
+for (i in 0 until recent.length()) {
+    val uri = recent.optString(i)
+    if (uri != list[start].uri.toString()) {
+        recentList.add(uri)
+    }
+}
+
+val updated = org.json.JSONArray()
+recentList.take(50).forEach {
+    updated.put(it)
+}
+
+prefs.edit()
+    .putString("recentlyPlayed", updated.toString())
+    .apply()
         errors = 0
 
         if (shuffle) {
