@@ -1057,6 +1057,13 @@ fun recentlyPlayedTracks(): List<Track> {
 
     return result
 }
+fun clearRecentlyPlayed() {
+    prefs.edit()
+        .remove("recentlyPlayed")
+        .apply()
+
+    notifyChanged()
+}
     // LISTENERS
 
     fun addListener(l: () -> Unit) {
