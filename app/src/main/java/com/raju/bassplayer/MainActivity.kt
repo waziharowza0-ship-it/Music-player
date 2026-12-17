@@ -1,4 +1,3 @@
-
 package com.raju.bassplayer
 
 import android.Manifest
@@ -317,7 +316,7 @@ class MainActivity : ComponentActivity() {
 
         content = FrameLayout(this)
         root.addView(
-            content,
+                        content,
             LinearLayout.LayoutParams(MATCH, 0, 1f)
         )
 
@@ -612,7 +611,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val preview = DeckAnimationView(this).apply {
-                    setStyle(index)
+                                        setStyle(index)
                     setArtwork(cover)
                     setPlaying(false)
                 }
@@ -760,16 +759,8 @@ class MainActivity : ComponentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
-        val modeDebug = label(
-            if (liveMode) "DEBUG: LIVE MODE" else "DEBUG: DISC MODE",
-            8f,
-            if (liveMode) skin.accent else skin.sub,
-            true
-        )
-
         info.addView(nowTitle)
         info.addView(nowArtist)
-        info.addView(modeDebug)
 
         info.setOnClickListener {
             rememberScreen()
@@ -932,7 +923,8 @@ class MainActivity : ComponentActivity() {
         } else {
             col.addView(
                 button("← Back to folders") {
-                    if (!goBackToPreviousScreen()) {
+                    if (!goBackToPreviousScreen()
+                    ()) {
                         folder = null
                         showTab(1)
                     }
@@ -1243,7 +1235,7 @@ class MainActivity : ComponentActivity() {
 
                     showTab(3)
                 },
-                LinearLayout.LayoutParams(0, WRAP, 1f)
+                                LinearLayout.LayoutParams(0, WRAP, 1f)
             )
 
             if (custom) {
@@ -1409,6 +1401,8 @@ class MainActivity : ComponentActivity() {
 
     private fun openNowPlaying() {
         val track = Engine.currentTrack() ?: return
+        largeDeck?.setPlaying(false)
+        largeDeck = null
         showingLibrary = false
         showingNowPlaying = true
         content.removeAllViews()
@@ -1419,115 +1413,50 @@ class MainActivity : ComponentActivity() {
     private fun nowPlayingView(track: Track): View {
         val col = column()
         col.gravity = Gravity.CENTER_HORIZONTAL
-
-        val cover = ImageView(this).apply {
-            val bitmap = artwork(track)
-            if (bitmap != null) {
-                setImageBitmap(bitmap)
-            } else {
-                setImageResource(android.R.drawable.ic_media_play)
-            }
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = rounded(skin.card, 18)
+        val deck = DeckAnimationView(this).apply {
+            setStyle(miniAnimationStyle)
+            setArtwork(artwork(track))
+            setPlaying(Engine.isPlaying)
         }
-
-        col.addView(cover, lp(dp(210), dp(210), 0, 12))
-
-        col.addView(
-            label(track.title, 20f, skin.text, true),
-            lp(MATCH, WRAP, 8, 4)
-        )
-
-        col.addView(
-            label(track.artist, 14f, skin.sub),
-            lp(MATCH, WRAP, 8, 8)
-        )
-
+        largeDeck = deck
+        col.addView(deck, lp(dp(210), dp(210), 0, 12))
+        col.addView(label(track.title, 20f, skin.text, true), lp(MATCH, WRAP, 8, 4))
+        col.addView(label(track.artist, 14f, skin.sub), lp(MATCH, WRAP, 8, 8))
         val seek = SeekBar(this).apply {
             max = maxOf(1, Engine.duration())
             progress = Engine.position().coerceIn(0, max)
         }
-
         detailSeek = seek
-
-        seek.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    s: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    if (fromUser) Engine.seekTo(progress)
-                }
-
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) Engine.seekTo(progress)
             }
-        )
-
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
         col.addView(seek, lp(MATCH, WRAP, 12, 4))
-
         val times = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-
-        timeCurrent = label(
-            formatTime(Engine.position()),
-            12f,
-            skin.sub
-        )
-
-        timeTotal = label(
-            formatTime(Engine.duration()),
-            12f,
-            skin.sub
-        )
-
-        times.addView(
-            timeCurrent,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-
+        timeCurrent = label(formatTime(Engine.position()), 12f, skin.sub)
+        timeTotal = label(formatTime(Engine.duration()), 12f, skin.sub)
+        times.addView(timeCurrent, LinearLayout.LayoutParams(0, WRAP, 1f))
         times.addView(timeTotal, lp(WRAP, WRAP))
-
         col.addView(times, lp(MATCH, WRAP, 12, 4))
-
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-
-        controls.addView(
-            control("⏮", 22f) { Engine.prev() },
-            lp(dp(52), dp(52), 4, 4)
-        )
-
-        detailPlay = control(
-            if (Engine.isPlaying) "⏸" else "▶",
-            26f
-        ) {
+        controls.addView(control("⏮", 22f) { Engine.prev() }, lp(dp(52), dp(52), 4, 4))
+        detailPlay = control(if (Engine.isPlaying) "⏸" else "▶", 26f) {
             Engine.toggle()
             openNowPlaying()
         }
-
-        controls.addView(
-            detailPlay,
-            lp(dp(60), dp(60), 4, 4)
-        )
-
-        controls.addView(
-            control("⏭", 22f) { Engine.next() },
-            lp(dp(52), dp(52), 4, 4)
-        )
-
+        controls.addView(detailPlay, lp(dp(60), dp(60), 4, 4))
+        controls.addView(control("⏭", 22f) { Engine.next() }, lp(dp(52), dp(52), 4, 4))
         col.addView(controls, lp(MATCH, WRAP, 8, 12))
-
-        col.addView(
-            button("CLOSE") { closeNowPlaying() },
-            lp(MATCH, dp(46), 12, 8)
-        )
-
+        col.addView(button("CLOSE") { closeNowPlaying() }, lp(MATCH, dp(46), 12, 8))
         return scroll(col)
     }
 
@@ -1539,8 +1468,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun closeNowPlaying() {
-        showingNowPlaying = false
-        showTab(tab)
+        largeDeck?.setPlaying(false)
+        largeDeck = null
+        if (!goBackToPreviousScreen()) {
+            showingNowPlaying = false
+            showTab(tab)
+        }
     }
 
     private fun syncDiscAnimation() {
@@ -1549,7 +1482,7 @@ class MainActivity : ComponentActivity() {
         homeLiveVisualizer?.invalidate()
     }
 
-    
+
     private val ticker = object : Runnable {
         override fun run() {
             if (showingNowPlaying) {
@@ -1566,6 +1499,7 @@ class MainActivity : ComponentActivity() {
 
                 detailPlay?.text =
                     if (Engine.isPlaying) "⏸" else "▶"
+                largeDeck?.setPlaying(Engine.isPlaying)
             }
 
             // প্রতি ৫০০ মিলিসেকেন্ডে প্লেয়ার নতুন করে তৈরি করা যাবে না।
