@@ -362,10 +362,7 @@ class MainActivity : ComponentActivity() {
                     showTab(4)
                 }
 
-                "Playback Controls" -> {
-                    rememberScreen()
-                    openNowPlaying()
-                }
+                "Playback Controls" -> showPlaybackControls()
 
                 "Audio Output" -> AlertDialog.Builder(this)
                     .setTitle("Audio Output")
