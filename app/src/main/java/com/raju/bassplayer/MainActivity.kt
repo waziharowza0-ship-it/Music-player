@@ -324,54 +324,110 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
     }
 
-    
-private fun showSettingsMenu() {
-    val sections = arrayOf(
-        "♫  Audio & Sound",
-        "◉  Visualization",
-        "✦  Look & Feel",
-        "▣  Music Library",
-        "▶  Playback",
-        "♫  Audio Output",
-        "☷  Player & Controls",
-        "⚙  Advanced"
+    private fun showSettingsMenu() {
+    val sections = listOf(
+        Triple("♫  AUDIO & SOUND", "Equalizer, Bass Boost, 3D Virtualizer", 0),
+        Triple("◉  VISUALIZATION", "Spectrum, Disc & Cassette Animation", 1),
+        Triple("✦  LOOK & FEEL", "Themes, Colors & Player Design", 2),
+        Triple("▣  MUSIC LIBRARY", "Songs, Folders & Music Scan", 3),
+        Triple("▶  PLAYBACK", "Speed, Gapless & Sleep Timer", 4),
+        Triple("♫  AUDIO OUTPUT", "Bluetooth & Headphone Information", 5),
+        Triple("☷  PLAYER & CONTROLS", "Playback and Player Settings", 6),
+        Triple("⚙  ADVANCED", "Lyrics, Scan Music & About", 7)
     )
 
-    AlertDialog.Builder(this)
-        .setTitle("RAJU CONTROL CENTER")
-        .setItems(sections) { _, which ->
-            when (which) {
+    val scroll = ScrollView(this)
+
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        setBackgroundColor(skin.bg)
+    }
+
+    lateinit var dialog: AlertDialog
+
+    sections.forEach { item ->
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 18)
+            setPadding(dp(16), dp(15), dp(14), dp(15))
+            minimumHeight = dp(78)
+            elevation = dp(3).toFloat()
+            isClickable = true
+            isFocusable = true
+        }
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        info.addView(
+            label(item.first, 14f, skin.text, true)
+        )
+
+        info.addView(
+            label(item.second, 11f, skin.text).apply {
+                alpha = 0.75f
+                setPadding(0, dp(5), 0, 0)
+            }
+        )
+
+        card.addView(
+            info,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        card.addView(
+            label("›", 28f, skin.accent, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), 0, dp(4), 0)
+            }
+        )
+
+        card.setOnClickListener {
+            dialog.dismiss()
+
+            when (item.third) {
                 0 -> {
                     rememberScreen()
                     showTab(3)
                 }
-
                 1 -> {
                     rememberScreen()
                     showVisualization()
                 }
-
                 2 -> {
                     rememberScreen()
                     showTab(4)
                 }
-
                 3 -> {
                     rememberScreen()
                     showLibrary()
                 }
-
                 4 -> showPlaybackSettings()
-
                 5 -> showAudioOutputInfo()
-
                 6 -> showPlayerControlsMenu()
-
                 7 -> showAdvancedMenu()
             }
         }
+
+        list.addView(
+            card,
+            lp(MATCH, WRAP, bottom = 10)
+        )
+    }
+
+    scroll.addView(list)
+
+    dialog = AlertDialog.Builder(this)
+        .setTitle("RAJU CONTROL CENTER")
+        .setView(scroll)
         .setNegativeButton("CLOSE", null)
-        .show()
+        .create()
+
+    dialog.show()
 }
 
 private fun showPlaybackSettings() {
