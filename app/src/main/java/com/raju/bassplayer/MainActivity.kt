@@ -540,16 +540,58 @@ private fun showPlayerControlsMenu() {
 }
 
 private fun showAdvancedMenu() {
-    val options = arrayOf(
-        "Lyrics ON / OFF",
-        "Scan Music",
-        "About RAJU"
+    val options = listOf(
+        Triple("♫  LYRICS ON / OFF", "গানের লিরিক্স চালু বা বন্ধ", 0),
+        Triple("⟳  SCAN MUSIC", "ফোনের নতুন গান খুঁজে বের করো", 1),
+        Triple("✦  ABOUT RAJU", "RAJU MUSIC PLAYER সম্পর্কে", 2)
     )
 
-    AlertDialog.Builder(this)
-        .setTitle("ADVANCED")
-        .setItems(options) { _, which ->
-            when (which) {
+    val scroll = ScrollView(this)
+
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        setBackgroundColor(skin.bg)
+    }
+
+    lateinit var dialog: AlertDialog
+
+    options.forEach { item ->
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(skin.card, 18)
+            setPadding(dp(16), dp(18), dp(14), dp(18))
+            minimumHeight = dp(76)
+            elevation = dp(3).toFloat()
+            isClickable = true
+            isFocusable = true
+        }
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        info.addView(label(item.first, 14f, skin.text, true))
+
+        info.addView(
+            label(item.second, 11f, skin.text).apply {
+                alpha = 0.75f
+                setPadding(0, dp(5), 0, 0)
+            }
+        )
+
+        card.addView(
+            info,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+
+        card.addView(label("›", 28f, skin.accent, true))
+
+        card.setOnClickListener {
+            dialog.dismiss()
+
+            when (item.third) {
                 0 -> showLyricsToggle()
                 1 -> scan()
                 2 -> {
@@ -561,10 +603,21 @@ private fun showAdvancedMenu() {
                 }
             }
         }
+
+        list.addView(card, lp(MATCH, WRAP, bottom = 10))
+    }
+
+    scroll.addView(list)
+
+    dialog = AlertDialog.Builder(this)
+        .setTitle("ADVANCED SETTINGS")
+        .setView(scroll)
         .setNegativeButton("BACK") { _, _ ->
             showSettingsMenu()
         }
-        .show()
+        .create()
+
+    dialog.show()
 }
 
 
