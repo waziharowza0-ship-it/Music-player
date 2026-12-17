@@ -937,7 +937,40 @@ fun removeFromPlaylist(name: String, track: Track) {
 
     notifyChanged()
 }
+fun renamePlaylist(oldName: String, newName: String): Boolean {
+    val cleanName = newName.trim()
+    val names = playlistNames()
 
+    if (cleanName.isEmpty() || cleanName.length > 40) return false
+    if (names.contains(cleanName)) return false
+    if (!names.contains(oldName)) return false
+
+    val songs = prefs.getStringSet(
+        "customPlaylist_$oldName", emptySet()
+    ) ?: emptySet()
+
+    val order = prefs.getString(
+        "customPlaylistOrder_$oldName", null
+    )
+
+    names.remove(oldName)
+    names.add(cleanName)
+
+    prefs.edit()
+        .putStringSet("customPlaylistNames", names)
+        .putStringSet("customPlaylist_$cleanName", songs)
+        .remove("customPlaylist_$oldName")
+        .apply {
+            if (order != null) {
+                putString("customPlaylistOrder_$cleanName", order)
+            }
+            remove("customPlaylistOrder_$oldName")
+            apply()
+        }
+
+    notifyChanged()
+    return true
+}
 fun deletePlaylist(name: String) {
     val names = playlistNames()
     names.remove(name)
