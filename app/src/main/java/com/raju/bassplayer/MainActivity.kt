@@ -454,17 +454,55 @@ private fun showPlaybackSettings() {
 }
 
 private fun showAudioOutputInfo() {
+    val scroll = ScrollView(this)
+
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(14), dp(14), dp(14))
+        setBackgroundColor(skin.bg)
+    }
+
+    val cards = listOf(
+        "♫  PHONE SPEAKER" to
+            "ফোনের নিজস্ব স্পিকারে গান শুনুন।",
+        "◉  BLUETOOTH AUDIO" to
+            "Bluetooth হেডফোন বা স্পিকার ব্যবহার করতে ফোনের Bluetooth চালু করুন।",
+        "♬  WIRED HEADPHONES" to
+            "Wired হেডফোন সংযুক্ত করে গান শুনুন।",
+        "⚙  ANDROID AUDIO SETTINGS" to
+            "অডিও ডিভাইস ও সংযোগ Android-এর Settings থেকে নিয়ন্ত্রণ করুন।"
+    )
+
+    cards.forEach { item ->
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(skin.card, 18)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            elevation = dp(3).toFloat()
+        }
+
+        card.addView(
+            label(item.first, 14f, skin.text, true)
+        )
+
+        card.addView(
+            label(item.second, 12f, skin.text).apply {
+                alpha = 0.8f
+                setPadding(0, dp(7), 0, 0)
+            }
+        )
+
+        list.addView(card, lp(MATCH, WRAP, bottom = 10))
+    }
+
+    scroll.addView(list)
+
     AlertDialog.Builder(this)
         .setTitle("AUDIO OUTPUT")
-        .setMessage(
-            "Audio output is managed by Android.\n\n" +
-            "Bluetooth বা wired headphones ব্যবহার করতে " +
-            "ফোনের Audio Settings খুলুন।"
-        )
+        .setView(scroll)
         .setPositiveButton("OK", null)
         .show()
 }
-
 private fun showPlayerControlsMenu() {
     val options = listOf(
         Triple("◷  PLAYBACK SPEED", "গানের গতি নিয়ন্ত্রণ", 0),
