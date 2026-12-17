@@ -1592,10 +1592,9 @@ private fun showRecentlyPlayed() {
             setPadding(0, 0, 0, dp(10))
         }
 
-    
-
-private fun songsView(): View {
+    private fun songsView(): View {
     val col = column()
+    var sortMode = 0
 
     col.addView(
         label("GOOD MUSIC, GOOD VIBES", 11f, skin.accent, true),
@@ -1625,10 +1624,7 @@ private fun songsView(): View {
         setPadding(dp(15), dp(12), dp(15), dp(12))
     }
 
-    col.addView(
-        search,
-        lp(MATCH, WRAP, 0, 12)
-    )
+    col.addView(search, lp(MATCH, WRAP, 0, 12))
 
     val actions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -1659,9 +1655,14 @@ private fun songsView(): View {
 
     col.addView(actions, lp(MATCH, WRAP, 0, 16))
 
-    col.addView(
+    val heading = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    heading.addView(
         label("ALL TRACKS", 13f, skin.text, true),
-        lp(MATCH, WRAP, 0, 10)
+        LinearLayout.LayoutParams(0, WRAP, 1f)
     )
 
     val songList = LinearLayout(this).apply {
@@ -1677,7 +1678,22 @@ private fun songsView(): View {
             it.folder.contains(query, ignoreCase = true)
         }
 
-        if (filtered.isEmpty()) {
+        val sorted = when (sortMode) {
+            1 -> filtered.sortedByDescending {
+                it.title.lowercase()
+            }
+            2 -> filtered.sortedBy {
+                it.artist.lowercase()
+            }
+            3 -> filtered.sortedBy {
+                it.folder.lowercase()
+            }
+            else -> filtered.sortedBy {
+                it.title.lowercase()
+            }
+        }
+
+        if (sorted.isEmpty()) {
             songList.addView(
                 label(
                     if (query.isBlank()) "No songs found. Scan your music."
@@ -1688,14 +1704,35 @@ private fun songsView(): View {
                 lp(MATCH, WRAP, 8, 8)
             )
         } else {
-            filtered.forEachIndexed { index, track ->
+            sorted.forEachIndexed { index, track ->
                 songList.addView(
-                    songRow(track, filtered, index),
+                    songRow(track, sorted, index),
                     lp(MATCH, WRAP, 0, 8)
                 )
             }
         }
     }
+
+    heading.addView(
+        button("↕ SORT") {
+            val options = arrayOf(
+                "Song name (A–Z)",
+                "Song name (Z–A)",
+                "Artist name",
+                "Folder name"
+            )
+
+            AlertDialog.Builder(this)
+                .setTitle("Sort songs")
+                .setItems(options) { _, which ->
+                    sortMode = which
+                    showSongs(search.text.toString().trim())
+                }
+                .show()
+        }
+    )
+
+    col.addView(heading, lp(MATCH, WRAP, 0, 10))
 
     showSongs("")
 
