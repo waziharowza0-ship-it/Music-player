@@ -1621,7 +1621,6 @@ private fun songsView(): View {
         textSize = 14f
         setTextColor(skin.text)
         setHintTextColor(skin.sub)
-        singleLine = true
         background = rounded(skin.card, 16)
         setPadding(dp(15), dp(12), dp(15), dp(12))
     }
