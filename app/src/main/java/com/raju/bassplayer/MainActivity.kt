@@ -1138,95 +1138,91 @@ private fun showPlaylists() {
         return row
     }
 
-    private fun showSongMenu(track: Track) {
-        val options = arrayOf(
-    "Song Information",
-    "Album Art",
-    "Artist",
-    "Folder",
-    "Add / Remove Favorite",
-    "Add to Playlist"
-)
+private fun showSongMenu(track: Track) {
+    val options = arrayOf(
+        "Song Information",
+        "Album Art",
+        "Artist",
+        "Folder",
+        "Add / Remove Favorite",
+        "Add to Playlist"
+    )
 
-        AlertDialog.Builder(this)
-            .setTitle(track.title)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> AlertDialog.Builder(this)
-                        .setTitle("Song Information")
-                        .setMessage(
-                            "Title: ${track.title}\n" +
-                                "Artist: ${track.artist}\n" +
-                                "Folder: ${track.folder}"
-                        )
-                        .setPositiveButton("OK", null).show()
+    AlertDialog.Builder(this)
+        .setTitle(track.title)
+        .setItems(options) { _, which ->
+            when (which) {
+                0 -> AlertDialog.Builder(this)
+                    .setTitle("Song Information")
+                    .setMessage(
+                        "Title: ${track.title}\n" +
+                        "Artist: ${track.artist}\n" +
+                        "Folder: ${track.folder}"
+                    )
+                    .setPositiveButton("OK", null)
+                    .show()
 
-                    1 -> {
-                        val image = artwork(track)
-                        if (image != null) {
-                            val iv = ImageView(this).apply {
-                                setImageBitmap(image)
-                                adjustViewBounds = true
-                            }
-
-                            AlertDialog.Builder(this)
-                                .setTitle("Album Art")
-                                .setView(iv)
-                                .setPositiveButton("Close", null)
-                                .show()
-                        } else {
-                            Toast.makeText(
-                                this, "No album art found",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                1 -> {
+                    val image = artwork(track)
+                    if (image != null) {
+                        val iv = ImageView(this).apply {
+                            setImageBitmap(image)
+                            adjustViewBounds = true
                         }
-                    }
-
-                    2 -> Toast.makeText(
-                        this, track.artist, Toast.LENGTH_SHORT
-                    ).show()
-
-                    3 -> Toast.makeText(
-                        this, track.folder, Toast.LENGTH_SHORT
-                    ).show()
-
-                    4 -> {
-    Engine.toggleFav(track)
-    refresh()
-}
-
-5 -> {
-    val names = Engine.customPlaylistNames()
-
-    if (names.isEmpty()) {
-        Toast.makeText(
-            this,
-            "Create a playlist first",
-            Toast.LENGTH_SHORT
-        ).show()
-    } else {
-        AlertDialog.Builder(this)
-            .setTitle("ADD TO PLAYLIST")
-            .setItems(names.toTypedArray()) { _, index ->
-                val added = Engine.addToPlaylist(
-                    names[index],
-                    track
-                )
-
-                Toast.makeText(
-                    this,
-                    if (added) "Added to playlist"
-                    else "Could not add song",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            .show()
-    }
-}
+                        AlertDialog.Builder(this)
+                            .setTitle("Album Art")
+                            .setView(iv)
+                            .setPositiveButton("Close", null)
+                            .show()
+                    } else {
+                        Toast.makeText(
+                            this, "No album art found",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
-            }.show()
-    }
+
+                2 -> Toast.makeText(
+                    this, track.artist, Toast.LENGTH_SHORT
+                ).show()
+
+                3 -> Toast.makeText(
+                    this, track.folder, Toast.LENGTH_SHORT
+                ).show()
+
+                4 -> {
+                    Engine.toggleFav(track)
+                    refresh()
+                }
+
+                5 -> {
+                    val names = Engine.customPlaylistNames()
+                    if (names.isEmpty()) {
+                        Toast.makeText(
+                            this, "Create a playlist first",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        AlertDialog.Builder(this)
+                            .setTitle("ADD TO PLAYLIST")
+                            .setItems(names.toTypedArray()) { _, index ->
+                                val added = Engine.addToPlaylist(
+                                    names[index], track
+                                )
+                                Toast.makeText(
+                                    this,
+                                    if (added) "Added to playlist"
+                                    else "Could not add song",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            .show()
+                    }
+                }
+            }
+        }
+        .show()
+}
 
     private fun favoritesView(): View {
         val col = column()
