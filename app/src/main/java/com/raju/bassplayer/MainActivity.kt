@@ -420,6 +420,13 @@ class MainActivity : ComponentActivity() {
                 lp(MATCH, WRAP, 0, 10)
             )
         }
+        col.addView(
+    button("◷  RECENTLY PLAYED") {
+        rememberScreen()
+        showRecentlyPlayed()
+    },
+    lp(MATCH, WRAP, 0, 10)
+)
 col.addView(
     button("♫  MY PLAYLISTS") {
         rememberScreen()
