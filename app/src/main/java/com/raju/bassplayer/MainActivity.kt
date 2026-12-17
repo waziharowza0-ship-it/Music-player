@@ -1803,49 +1803,95 @@ private fun showRecentlyPlayed() {
         return scroll(col)
     }
 
-    private fun songRow(
-        track: Track,
-        list: List<Track>,
-        index: Int
-    ): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(skin.card)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        info.addView(label(track.title, 14f, skin.text, true))
-        info.addView(label(track.artist, 12f, skin.sub))
-
-        row.addView(
-            info,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-
-        row.addView(
-            control(
-                if (Engine.isFav(track)) "♥" else "♡"
-            ) { Engine.toggleFav(track) }
-        )
-
-        row.setOnClickListener {
-            Engine.playContext(list, index)
-            rememberScreen()
-            openNowPlaying()
-        }
-
-        row.setOnLongClickListener {
-            showSongMenu(track)
-            true
-        }
-
-        return row
+    
+private fun songRow(
+    track: Track,
+    list: List<Track>,
+    index: Int
+): View {
+    val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = rounded(skin.card, 16)
+        setPadding(dp(10), dp(10), dp(10), dp(10))
     }
+
+    val cover = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = rounded(skin.bg, 12)
+        clipToOutline = true
+
+        val art = artwork(track)
+        if (art != null) {
+            setImageBitmap(art)
+        } else {
+            setImageResource(android.R.drawable.ic_media_play)
+            setColorFilter(skin.accent)
+        }
+    }
+
+    row.addView(
+        cover,
+        LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+            marginEnd = dp(12)
+        }
+    )
+
+    val info = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    info.addView(
+        label(track.title, 14f, skin.text, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+    )
+
+    info.addView(
+        label(track.artist, 12f, skin.sub).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        },
+        lp(MATCH, WRAP, 0, 3)
+    )
+
+    info.addView(
+        label("📁 ${track.folder}", 10f, skin.accent).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+    )
+
+    row.addView(
+        info,
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
+
+    row.addView(
+        control(
+            if (Engine.isFav(track)) "♥" else "♡"
+        ) {
+            Engine.toggleFav(track)
+            refresh()
+        }
+    )
+
+    row.setOnClickListener {
+        Engine.playContext(list, index)
+        rememberScreen()
+        openNowPlaying()
+    }
+
+    row.setOnLongClickListener {
+        showSongMenu(track)
+        true
+    }
+
+    return row
+}
+
 
 private fun showSongMenu(track: Track) {
     val options = arrayOf(
