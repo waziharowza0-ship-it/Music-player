@@ -12,6 +12,7 @@ import android.media.audiofx.Virtualizer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.media3.common.MediaItem
@@ -46,13 +47,18 @@ object Engine {
     private var bassStrength = 500
     private var virtualizerStrength = 400
 
-    // LIVE VISUALIZER AUDIO SESSION
+    // AUDIO SESSION
     private var outputAudioSessionId = 0
 
     fun audioSessionId(): Int = outputAudioSessionId
 
     private val main = Handler(Looper.getMainLooper())
     private val listeners = ArrayList<() -> Unit>()
+
+    // FADE TRANSITION
+    private val fadeDuration = 3000L
+    private var fadeInStartedAt = 0L
+    private var fadeMonitor: Runnable? = null
 
     private val frequencies = TenBandEqualizer.FREQUENCIES
 
@@ -127,6 +133,7 @@ object Engine {
         })
 
         player.addListener(object : Player.Listener {
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     onCompletion()
@@ -139,9 +146,73 @@ object Engine {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    startFadeMonitor()
+                } else {
+                    fadeMonitor?.let { main.removeCallbacks(it) }
+                    fadeMonitor = null
+                }
                 notifyChanged()
             }
         })
+    }
+
+    // FADE MONITOR
+
+    private fun startFadeMonitor() {
+        if (fadeMonitor != null) return
+
+        val task = object : Runnable {
+            override fun run() {
+                if (!::player.isInitialized || !player.isPlaying) {
+                    fadeMonitor = null
+                    return
+                }
+
+                try {
+                    val duration = player.duration
+                    val position = player.currentPosition
+
+                    // FADE IN
+                    if (fadeInStartedAt > 0L) {
+                        val elapsed =
+                            SystemClock.elapsedRealtime() - fadeInStartedAt
+
+                        val progress =
+                            (elapsed.toFloat() / fadeDuration)
+                                .coerceIn(0f, 1f)
+
+                        player.volume = progress
+
+                        if (progress >= 1f) {
+                            player.volume = 1f
+                            fadeInStartedAt = 0L
+                        }
+                    }
+
+                    // FADE OUT
+                    else if (
+                        duration > 0 &&
+                        repeat != 2 &&
+                        (pos + 1 < queue.size || repeat == 1)
+                    ) {
+                        val remaining = duration - position
+
+                        if (remaining <= fadeDuration) {
+                            player.volume =
+                                (remaining.toFloat() / fadeDuration)
+                                    .coerceIn(0f, 1f)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+
+                main.postDelayed(this, 100L)
+            }
+        }
+
+        fadeMonitor = task
+        main.post(task)
     }
 
     // EQUALIZER
@@ -430,10 +501,18 @@ object Engine {
         val track = currentTrack() ?: return
 
         try {
+            fadeMonitor?.let { main.removeCallbacks(it) }
+            fadeMonitor = null
+
+            fadeInStartedAt = SystemClock.elapsedRealtime()
+
+            player.volume = 0f
             player.setMediaItem(MediaItem.fromUri(track.uri))
             player.prepare()
             player.playWhenReady = true
+
         } catch (_: Exception) {
+            player.volume = 1f
             skipOnError()
         }
 
@@ -526,23 +605,26 @@ object Engine {
         notifyChanged()
     }
 
-    fun playbackSpeed(): Float {
-    return try {
-        player.playbackParameters.speed
-    } catch (_: Exception) {
-        1f
-    }
-}
+    // PLAYBACK SPEED
 
-fun setPlaybackSpeed(speed: Float) {
-    val value = speed.coerceIn(0.5f, 2f)
-    try {
-        player.playbackParameters =
-            PlaybackParameters(value, 1f)
-        prefs.edit().putFloat("playbackSpeed", value).apply()
-        notifyChanged()
-    } catch (_: Exception) {}
-}
+    fun playbackSpeed(): Float {
+        return try {
+            player.playbackParameters.speed
+        } catch (_: Exception) {
+            1f
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val value = speed.coerceIn(0.5f, 2f)
+        try {
+            player.playbackParameters =
+                PlaybackParameters(value, 1f)
+            prefs.edit().putFloat("playbackSpeed", value).apply()
+            notifyChanged()
+        } catch (_: Exception) {}
+    }
+
     fun seekTo(ms: Int) {
         try {
             player.seekTo(ms.coerceAtLeast(0).toLong())
