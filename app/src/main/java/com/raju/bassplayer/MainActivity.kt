@@ -2158,7 +2158,49 @@ private fun showSongMenu(track: Track) {
     )
 
     col.addView(virtualizerBar, lp(MATCH, WRAP, 0, 14))
+    
+        section("BASS & TREBLE TONE", "Quick low and high frequency controls")
 
+val toneRange = Engine.eqRange()
+
+fun addToneControl(title: String, band: Int) {
+    val valueLabel = label(
+        "$title: ${"%.1f".format(Engine.eqLevel(band) / 100f)} dB",
+        12f, skin.text, true
+    )
+    col.addView(valueLabel, lp(MATCH, WRAP, 0, 2))
+
+    val bar = SeekBar(this).apply {
+        max = toneRange[1] - toneRange[0]
+        progress = (Engine.eqLevel(band) - toneRange[0])
+            .coerceIn(0, max)
+    }
+
+    bar.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                if (fromUser) {
+                    val gain = progress + toneRange[0]
+                    Engine.setEqBand(band, gain)
+                    valueLabel.text =
+                        "$title: ${"%.1f".format(gain / 100f)} dB"
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+    )
+
+    col.addView(bar, lp(MATCH, WRAP, 0, 8))
+}
+
+addToneControl("BASS (31 Hz)", 0)
+addToneControl("TREBLE (16 kHz)", 9)
     section("10-BAND EQUALIZER", "Fine tune your music sound")
 
     col.addView(
