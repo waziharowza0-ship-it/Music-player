@@ -1940,22 +1940,26 @@ private fun showSongMenu(track: Track) {
         .setTitle(track.title)
         .setItems(options) { _, which ->
             when (which) {
-                0 -> AlertDialog.Builder(this)
-                    .setTitle("Song Information")
-                    .setMessage(
-						val totalSeconds = track.duration / 1000
-val durationText = String.format(
-    "%02d:%02d",
-    totalSeconds / 60,
-    totalSeconds % 60
-)
-                        "Title: ${track.title}\n" +
-						"Artist: ${track.artist}\n" +
-						"Album: ${track.album}\n" +
-						"Folder: ${track.folder}"
-                    )
-                    .setPositiveButton("OK", null)
-                    .show()
+                0 -> {
+    val totalSeconds = track.duration / 1000
+    val durationText = String.format(
+        "%02d:%02d",
+        totalSeconds / 60,
+        totalSeconds % 60
+    )
+
+    AlertDialog.Builder(this)
+        .setTitle("Song Information")
+        .setMessage(
+            "Title: ${track.title}\n" +
+            "Artist: ${track.artist}\n" +
+            "Album: ${track.album}\n" +
+            "Duration: $durationText\n" +
+            "Folder: ${track.folder}"
+        )
+        .setPositiveButton("OK", null)
+        .show()
+}
 
                 1 -> {
                     val image = artwork(track)
