@@ -2201,6 +2201,88 @@ fun addToneControl(title: String, band: Int) {
 
 addToneControl("BASS (31 Hz)", 0)
 addToneControl("TREBLE (16 kHz)", 9)
+section("AUDIO LAB", "Balance, Stereo Width & Mono Audio")
+
+// LEFT / RIGHT BALANCE
+val balanceLabel = label(
+    "BALANCE: CENTER",
+    13f, skin.text, true
+)
+col.addView(balanceLabel, lp(MATCH, WRAP, 4, 2))
+
+val balanceBar = SeekBar(this).apply {
+    max = 200
+    progress = ((Engine.audioBalance() + 1f) * 100f).toInt()
+}
+
+balanceBar.setOnSeekBarChangeListener(
+    object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(
+            seekBar: SeekBar?,
+            progress: Int,
+            fromUser: Boolean
+        ) {
+            if (fromUser) {
+                val value = (progress - 100) / 100f
+                Engine.setAudioBalance(value)
+
+                balanceLabel.text = when {
+                    value < -0.02f -> "BALANCE: LEFT"
+                    value > 0.02f -> "BALANCE: RIGHT"
+                    else -> "BALANCE: CENTER"
+                }
+            }
+        }
+
+        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+    }
+)
+col.addView(balanceBar, lp(MATCH, WRAP, 0, 12))
+
+// STEREO WIDTH
+val widthLabel = label(
+    "STEREO WIDTH: ${(Engine.stereoWidth() * 100).toInt()}%",
+    13f, skin.text, true
+)
+col.addView(widthLabel, lp(MATCH, WRAP, 0, 2))
+
+val widthBar = SeekBar(this).apply {
+    max = 200
+    progress = (Engine.stereoWidth() * 100).toInt()
+}
+
+widthBar.setOnSeekBarChangeListener(
+    object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(
+            seekBar: SeekBar?,
+            progress: Int,
+            fromUser: Boolean
+        ) {
+            if (fromUser) {
+                Engine.setStereoWidth(progress / 100f)
+                widthLabel.text = "STEREO WIDTH: $progress%"
+            }
+        }
+
+        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+    }
+)
+col.addView(widthBar, lp(MATCH, WRAP, 0, 12))
+
+// MONO AUDIO
+val monoSwitch = Switch(this).apply {
+    text = "MONO AUDIO"
+    setTextColor(skin.text)
+    textSize = 14f
+    isChecked = Engine.isMonoAudio()
+
+    setOnCheckedChangeListener { _, checked ->
+        Engine.setMonoAudio(checked)
+    }
+}
+col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
     section("10-BAND EQUALIZER", "Fine tune your music sound")
 
     col.addView(
