@@ -1944,8 +1944,9 @@ private fun showSongMenu(track: Track) {
                     .setTitle("Song Information")
                     .setMessage(
                         "Title: ${track.title}\n" +
-                        "Artist: ${track.artist}\n" +
-                        "Folder: ${track.folder}"
+						"Artist: ${track.artist}\n" +
+						"Album: ${track.album}\n" +
+						"Folder: ${track.folder}"
                     )
                     .setPositiveButton("OK", null)
                     .show()
