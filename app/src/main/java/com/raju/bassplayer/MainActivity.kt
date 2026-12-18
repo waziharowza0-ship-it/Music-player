@@ -2952,7 +2952,17 @@ private fun showLyrics(track: Track) {
                         "এই গানের Lyrics পাওয়া যায়নি।\n" +
                         "ইন্টারনেট সংযোগ পরীক্ষা করুন।"
                     )
-                    .setPositiveButton("OK", null)
+                    .setPositiveButton("বাংলা Lyrics খুঁজুন") { _, _ ->
+    val query = "${track.title} ${track.artist} বাংলা lyrics"
+    val url = "https://www.google.com/search?q=" + Uri.encode(query)
+
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: Exception) {
+        Toast.makeText(this, "Browser পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+    }
+}
+.setNegativeButton("বন্ধ", null)
                     .show()
 
                 return@runOnUiThread
