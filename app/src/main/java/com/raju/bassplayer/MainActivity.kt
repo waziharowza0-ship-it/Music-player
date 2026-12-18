@@ -1535,25 +1535,19 @@ private fun showRecentlyPlayed() {
  }
         
 
-private fun refreshHomePlayer() {
-    if (!::root.isInitialized || root.childCount < 3) return
+private fun refresh() {
+    refreshHomePlayer()
 
-    val track = Engine.currentTrack()
+    if (showingNowPlaying) {
+        val track = Engine.currentTrack()
 
-    nowTitle.text = track?.title ?: "Choose a song"
-    nowArtist.text = track?.artist ?: "RAJU MUSIC PLAYER"
-
-    bPlay.text = if (Engine.isPlaying) "Ⅱ" else "▶"
-    bShuffle.text = if (Engine.shuffle) "⇄" else "⇄"
-    bRepeat.text = when (Engine.repeat) {
-        1 -> "↻"
-        2 -> "↻¹"
-        else -> "↻"
+        if (track != null && displayedUri != track.uri.toString()) {
+            openNowPlaying()
+        } else {
+            detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+            largeDeck?.setPlaying(Engine.isPlaying)
+        }
     }
-    bFav.text = if (Engine.isFav(track)) "♥" else "♡"
-
-    miniDeck?.setPlaying(Engine.isPlaying)
-    homeLiveVisualizer?.setPlaying(Engine.isPlaying)
 }
 
     private fun showTab(index: Int) {
