@@ -963,7 +963,8 @@ val genre = try {
         cursor.getString(albumIndex)
             ?.takeIf { it.isNotBlank() && it != "<unknown>" }
             ?: "Unknown Album",
-        cursor.getLong(durationIndex)
+        cursor.getLong(durationIndex),
+genre
     )
 )
                     }
