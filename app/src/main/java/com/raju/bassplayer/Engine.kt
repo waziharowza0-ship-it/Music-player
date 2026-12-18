@@ -941,14 +941,15 @@ fun setMonoAudio(enabled: Boolean) {
                             .ifEmpty { "Music" }
 
                         list.add(
-    	Track(
+    Track(
         uri,
         cursor.getString(titleIndex) ?: "Track",
         artist,
         folder,
         cursor.getString(albumIndex)
             ?.takeIf { it.isNotBlank() && it != "<unknown>" }
-            ?: "Unknown Album"
+            ?: "Unknown Album",
+        cursor.getLong(durationIndex)
     )
 )
                     }
