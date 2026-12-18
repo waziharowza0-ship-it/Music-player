@@ -136,9 +136,9 @@ object Engine {
         loadSavedEq()
 
         player = ExoPlayer.Builder(
-            app,
-            RajuRenderersFactory(app, tenBandEq)
-        ).build()
+    app,
+    RajuRenderersFactory(app, tenBandEq, audioLab)
+).build()
 
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSessionIdChanged(
