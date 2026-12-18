@@ -2441,8 +2441,6 @@ private fun nowPlayingView(track: Track): View {
 
     root.addView(header, lp(MATCH, dp(50)))
 
-val artworkCard = LinearLayout(this).apply {
-
     root.addView(
         label(track.title, 22f, skin.text, true).apply {
             gravity = Gravity.CENTER
