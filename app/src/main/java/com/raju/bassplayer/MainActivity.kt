@@ -2826,10 +2826,16 @@ private fun showPlaybackControls() {
     }
 
     private fun refresh() {
-        refreshHomePlayer()
+    refreshHomePlayer()
 
-        if (showingNowPlaying) {
-            Engine.currentTrack()?.let { openNowPlaying() }
+    if (showingNowPlaying) {
+        val track = Engine.currentTrack()
+
+        if (track != null && displayedUri != track.uri.toString()) {
+            openNowPlaying()
+        } else {
+            detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+            largeDeck?.setPlaying(Engine.isPlaying)
         }
     }
 }
