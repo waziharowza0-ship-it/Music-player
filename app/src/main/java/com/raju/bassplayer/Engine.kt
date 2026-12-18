@@ -30,7 +30,7 @@ data class Track(
     val folder: String,
     val album: String = "Unknown Album",
 	val duration: Long = 0L,
-	val genre: String = "Unknown Genre"
+	val genre: String = "Unknown Genre",
 	val fileSize: Long = 0L
 )
 
@@ -900,7 +900,7 @@ fun setMonoAudio(enabled: Boolean) {
 						MediaStore.Audio.Media.ARTIST,
 						MediaStore.Audio.Media.ALBUM,
 						MediaStore.Audio.Media.DURATION,
-						MediaStore.Audio.Media.DATA
+						MediaStore.Audio.Media.DATA,
 						MediaStore.Audio.Media.SIZE
                     ),
                     MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " +
