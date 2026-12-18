@@ -36,7 +36,7 @@ object Engine {
     private lateinit var player: ExoPlayer
 
     private val tenBandEq = TenBandEqualizer()
-
+    private val audioLab = AudioLabProcessor()
     private var bass: BassBoost? = null
     private var virtualizer: Virtualizer? = null
 
