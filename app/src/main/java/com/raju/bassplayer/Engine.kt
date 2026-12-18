@@ -893,8 +893,9 @@ fun setMonoAudio(enabled: Boolean) {
                     arrayOf(
                         MediaStore.Audio.Media._ID,
                         MediaStore.Audio.Media.TITLE,
-                        MediaStore.Audio.Media.ARTIST,
-                        MediaStore.Audio.Media.DATA
+						MediaStore.Audio.Media.ARTIST,
+						MediaStore.Audio.Media.ALBUM,
+						MediaStore.Audio.Media.DATA
                     ),
                     MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " +
                         MediaStore.Audio.Media.DURATION + ">30000",
