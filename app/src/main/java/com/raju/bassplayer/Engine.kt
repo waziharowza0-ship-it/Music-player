@@ -896,6 +896,7 @@ fun setMonoAudio(enabled: Boolean) {
                         MediaStore.Audio.Media.TITLE,
 						MediaStore.Audio.Media.ARTIST,
 						MediaStore.Audio.Media.ALBUM,
+						MediaStore.Audio.Media.DURATION,
 						MediaStore.Audio.Media.DATA
                     ),
                     MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " +
