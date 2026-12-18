@@ -1,4 +1,3 @@
-
 @file:androidx.annotation.OptIn(
     androidx.media3.common.util.UnstableApi::class
 )
@@ -13,7 +12,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 class RajuRenderersFactory(
     context: Context,
-    private val tenBandEqualizer: TenBandEqualizer
+    private val tenBandEqualizer: TenBandEqualizer,
+    private val audioLabProcessor: AudioLabProcessor
 ) : DefaultRenderersFactory(context) {
 
     override fun buildAudioSink(
@@ -27,7 +27,10 @@ class RajuRenderersFactory(
                 enableAudioOutputPlaybackParams
             )
             .setAudioProcessors(
-                arrayOf<AudioProcessor>(tenBandEqualizer)
+                arrayOf<AudioProcessor>(
+                    tenBandEqualizer,
+                    audioLabProcessor
+                )
             )
             .build()
     }
