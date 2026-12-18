@@ -1566,6 +1566,22 @@ private fun refreshHomePlayer() {
     }
     bFav.text = if (Engine.isFav(track)) "♥" else "♡"
 
+    val trackUri = track?.uri?.toString()
+
+    if (trackUri != miniDisplayedUri) {
+        miniDisplayedUri = trackUri
+
+        if (track == null) {
+            miniDeck?.setArtwork(null)
+        } else {
+            miniDeck?.let { deck ->
+                loadArtwork(track, deck) { bitmap ->
+                    deck.setArtwork(bitmap)
+                }
+            }
+        }
+    }
+
     miniDeck?.setPlaying(Engine.isPlaying)
     homeLiveVisualizer?.setPlaying(Engine.isPlaying)
 }
