@@ -269,7 +269,33 @@ object Engine {
             tenBandEq.setBandQ(i, q)
         }
     }
+// AUDIO LAB CONTROLS
 
+fun audioBalance(): Float = audioLab.getBalance()
+
+fun setAudioBalance(value: Float) {
+    val v = value.coerceIn(-1f, 1f)
+    audioLab.setBalance(v)
+    prefs.edit().putFloat("audioBalance", v).apply()
+    notifyChanged()
+}
+
+fun stereoWidth(): Float = audioLab.getStereoWidth()
+
+fun setStereoWidth(value: Float) {
+    val v = value.coerceIn(0f, 2f)
+    audioLab.setStereoWidth(v)
+    prefs.edit().putFloat("stereoWidth", v).apply()
+    notifyChanged()
+}
+
+fun isMonoAudio(): Boolean = audioLab.isMono()
+
+fun setMonoAudio(enabled: Boolean) {
+    audioLab.setMono(enabled)
+    prefs.edit().putBoolean("monoAudio", enabled).apply()
+    notifyChanged()
+}
     fun eqAvailable(): Boolean = true
     fun isEqEnabled(): Boolean = eqEnabled
 
