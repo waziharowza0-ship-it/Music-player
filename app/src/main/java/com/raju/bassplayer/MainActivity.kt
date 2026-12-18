@@ -2411,9 +2411,15 @@ private fun themeView(): View {
         }
     }
 
-    private fun artwork(track: Track): Bitmap? {
+private fun artwork(track: Track): Bitmap? {
     return null
-    private fun loadArtwork(track: Track, target: View, apply: (Bitmap?) -> Unit) {
+}
+
+private fun loadArtwork(
+    track: Track,
+    target: View,
+    apply: (Bitmap?) -> Unit
+) {
     val key = track.uri.toString()
     target.tag = key
 
@@ -2456,7 +2462,7 @@ private fun themeView(): View {
         }
     }
 }
-}
+    
     private fun openNowPlaying() {
         val track = Engine.currentTrack() ?: return
         largeDeck?.setPlaying(false)
