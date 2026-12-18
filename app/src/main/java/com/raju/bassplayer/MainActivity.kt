@@ -2413,6 +2413,7 @@ private fun themeView(): View {
         largeDeck = null
         showingLibrary = false
         showingNowPlaying = true
+        displayedUri = track.uri.toString()
         content.removeAllViews()
         content.addView(nowPlayingView(track), lp(MATCH, MATCH))
         syncDiscAnimation()
