@@ -1,4 +1,3 @@
-
 @file:androidx.annotation.OptIn(
     androidx.media3.common.util.UnstableApi::class
 )
@@ -21,12 +20,13 @@ class TenBandEqualizer : BaseAudioProcessor() {
             31, 62, 125, 250, 500,
             1000, 2000, 4000, 8000, 16000
         )
-
-        private const val Q = 1.0
     }
 
     @Volatile
     private var gains = FloatArray(10)
+
+    @Volatile
+    private var qValues = FloatArray(10) { 1f }
 
     private var sampleRate = 44100
     private var channels = 2
@@ -50,6 +50,7 @@ class TenBandEqualizer : BaseAudioProcessor() {
         Array(2) { State() }
     }
 
+    @Volatile
     private var coefficients = emptyArray<Coefficients>()
 
     fun setBandGain(band: Int, gainDb: Float) {
@@ -65,8 +66,39 @@ class TenBandEqualizer : BaseAudioProcessor() {
         return gains.getOrElse(band) { 0f }
     }
 
+    fun setBandFrequency(band: Int, frequency: Int) {
+        if (band !in 0..9) return
+
+        val updated = FREQUENCIES.copyOf()
+        updated[band] = frequency.coerceIn(20, 20000)
+        customFrequencies = updated
+        updateCoefficients()
+    }
+
+    fun getBandFrequency(band: Int): Int {
+        return customFrequencies.getOrElse(band) { 0 }
+    }
+
+    fun setBandQ(band: Int, q: Float) {
+        if (band !in 0..9) return
+
+        val updated = qValues.copyOf()
+        updated[band] = q.coerceIn(0.1f, 10f)
+        qValues = updated
+        updateCoefficients()
+    }
+
+    fun getBandQ(band: Int): Float {
+        return qValues.getOrElse(band) { 1f }
+    }
+
+    @Volatile
+    private var customFrequencies = FREQUENCIES.copyOf()
+
     fun resetEqualizer() {
         gains = FloatArray(10)
+        qValues = FloatArray(10) { 1f }
+        customFrequencies = FREQUENCIES.copyOf()
         updateCoefficients()
     }
 
@@ -102,18 +134,22 @@ class TenBandEqualizer : BaseAudioProcessor() {
 
     private fun updateCoefficients() {
         val currentGains = gains
+        val currentQ = qValues
+        val currentFrequencies = customFrequencies
 
         coefficients = Array(10) { index ->
             makePeakingFilter(
-                FREQUENCIES[index].toDouble(),
-                currentGains[index].toDouble()
+                currentFrequencies[index].toDouble(),
+                currentGains[index].toDouble(),
+                currentQ[index].toDouble()
             )
         }
     }
 
     private fun makePeakingFilter(
         frequency: Double,
-        gainDb: Double
+        gainDb: Double,
+        q: Double
     ): Coefficients {
 
         val safeFrequency = frequency.coerceAtMost(
@@ -124,7 +160,7 @@ class TenBandEqualizer : BaseAudioProcessor() {
         val omega = 2.0 * Math.PI *
             safeFrequency / sampleRate
 
-        val alpha = sin(omega) / (2.0 * Q)
+        val alpha = sin(omega) / (2.0 * q)
         val cosOmega = cos(omega)
 
         val b0 = 1.0 + alpha * a
@@ -153,21 +189,21 @@ class TenBandEqualizer : BaseAudioProcessor() {
             .order(ByteOrder.LITTLE_ENDIAN)
 
         val input = inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
-
         val frameSamples = channels.coerceAtLeast(1)
 
-        while (input.remaining() >= 2 * frameSamples) {
+        val currentGains = gains
+        val currentCoefficients = coefficients
 
+        while (input.remaining() >= 2 * frameSamples) {
             for (channel in 0 until frameSamples) {
 
                 val raw = input.short.toInt()
                 var sample = raw / 32768.0
 
                 for (band in 0 until 10) {
+                    if (currentGains[band] == 0f) continue
 
-                    if (gains[band] == 0f) continue
-
-                    val c = coefficients[band]
+                    val c = currentCoefficients[band]
                     val state = states[band][channel]
 
                     val result =
