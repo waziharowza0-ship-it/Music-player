@@ -1903,13 +1903,23 @@ private fun songRow(
     )
 
     row.addView(
-        control(
-            if (Engine.isFav(track)) "♥" else "♡"
-        ) {
-            Engine.toggleFav(track)
-            refresh()
-        }
-    )
+    control("ⓘ", 18f) {
+        showSongMenu(track)
+    }
+)
+
+val favoriteButton = control(
+    if (Engine.isFav(track)) "♥" else "♡"
+) {}
+
+favoriteButton.setOnClickListener {
+    Engine.toggleFav(track)
+    favoriteButton.text =
+        if (Engine.isFav(track)) "♥" else "♡"
+    refresh()
+}
+
+row.addView(favoriteButton)
 
     row.setOnClickListener {
         Engine.playContext(list, index)
