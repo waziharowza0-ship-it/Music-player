@@ -28,7 +28,8 @@ data class Track(
     val artist: String,
     val folder: String,
     val album: String = "Unknown Album",
-	val duration: Long = 0L
+	val duration: Long = 0L,
+	val genre: String = "Unknown Genre"
 )
 
 object Engine {
