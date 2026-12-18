@@ -942,7 +942,6 @@ fun setMonoAudio(enabled: Boolean) {
                             .substringAfterLast('/')
                             .ifEmpty { "Music" }
 val genre = "Unknown Genre"
-}
                         list.add(
     Track(
         uri,
