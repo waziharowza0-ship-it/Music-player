@@ -27,7 +27,7 @@ data class Track(
     val title: String,
     val artist: String,
     val folder: String,
-    val album: String = "Unknown Album"
+    val album: String = "Unknown Album",
 	val duration: Long = 0L
 )
 
