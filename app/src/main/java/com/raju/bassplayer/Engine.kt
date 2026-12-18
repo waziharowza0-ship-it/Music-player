@@ -31,6 +31,7 @@ data class Track(
     val album: String = "Unknown Album",
 	val duration: Long = 0L,
 	val genre: String = "Unknown Genre"
+	val fileSize: Long = 0L
 )
 
 object Engine {
@@ -900,6 +901,7 @@ fun setMonoAudio(enabled: Boolean) {
 						MediaStore.Audio.Media.ALBUM,
 						MediaStore.Audio.Media.DURATION,
 						MediaStore.Audio.Media.DATA
+						MediaStore.Audio.Media.SIZE
                     ),
                     MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " +
                         MediaStore.Audio.Media.DURATION + ">30000",
@@ -925,6 +927,9 @@ fun setMonoAudio(enabled: Boolean) {
                     val dataIndex = cursor.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.DATA
                     )
+					val sizeIndex = cursor.getColumnIndexOrThrow(
+    					MediaStore.Audio.Media.SIZE
+					)
 
                     while (cursor.moveToNext()) {
                         val uri = ContentUris.withAppendedId(
@@ -952,7 +957,8 @@ val genre = "Unknown Genre"
             ?.takeIf { it.isNotBlank() && it != "<unknown>" }
             ?: "Unknown Album",
         cursor.getLong(durationIndex),
-genre
+genre,
+cursor.getLong(sizeIndex)
     )
 )
                     }
