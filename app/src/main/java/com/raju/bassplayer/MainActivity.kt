@@ -1534,23 +1534,27 @@ private fun showRecentlyPlayed() {
     return card
  }
         
-    private fun refreshHomePlayer() {
-        if (!::root.isInitialized || root.childCount < 3) return
 
-        miniDeck?.setPlaying(false)
-        homeLiveVisualizer?.setPlaying(false)
+private fun refreshHomePlayer() {
+    if (!::root.isInitialized || root.childCount < 3) return
 
-        miniDeck = null
-        homeLiveVisualizer = null
-        miniDiscContainer = null
+    val track = Engine.currentTrack()
 
-        root.removeViewAt(2)
+    nowTitle.text = track?.title ?: "Choose a song"
+    nowArtist.text = track?.artist ?: "RAJU MUSIC PLAYER"
 
-        root.addView(
-            buildPlayer(),
-            lp(MATCH, dp(72), 10)
-        )
+    bPlay.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+    bShuffle.text = if (Engine.shuffle) "⇄" else "⇄"
+    bRepeat.text = when (Engine.repeat) {
+        1 -> "↻"
+        2 -> "↻¹"
+        else -> "↻"
     }
+    bFav.text = if (Engine.isFav(track)) "♥" else "♡"
+
+    miniDeck?.setPlaying(Engine.isPlaying)
+    homeLiveVisualizer?.setPlaying(Engine.isPlaying)
+}
 
     private fun showTab(index: Int) {
         tab = index
