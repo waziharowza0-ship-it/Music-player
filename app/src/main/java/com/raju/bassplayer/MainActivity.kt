@@ -21,6 +21,7 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -28,6 +29,13 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 class MainActivity : ComponentActivity() {
 
     private val ui = Handler(Looper.getMainLooper())
+    private val artworkExecutor = Executors.newFixedThreadPool(2)
+
+private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap): Int {
+        return value.byteCount
+    }
+}
     private lateinit var skin: Skin
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var root: LinearLayout
@@ -2405,6 +2413,49 @@ private fun themeView(): View {
 
     private fun artwork(track: Track): Bitmap? {
     return null
+    private fun loadArtwork(track: Track, target: View, apply: (Bitmap?) -> Unit) {
+    val key = track.uri.toString()
+    target.tag = key
+
+    val cached = artworkCache.get(key)
+    if (cached != null) {
+        apply(cached)
+        return
+    }
+
+    artworkExecutor.execute {
+        var bitmap: Bitmap? = null
+
+        try {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(this, track.uri)
+                val bytes = retriever.embeddedPicture
+
+                if (bytes != null) {
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = 2
+                    }
+                    bitmap = BitmapFactory.decodeByteArray(
+                        bytes, 0, bytes.size, options
+                    )
+                }
+            } finally {
+                retriever.release()
+            }
+        } catch (_: Exception) {
+            bitmap = null
+        }
+
+        bitmap?.let { artworkCache.put(key, it) }
+
+        ui.post {
+            if (!isDestroyed && target.tag == key) {
+                apply(bitmap)
+            }
+        }
+    }
+}
 }
     private fun openNowPlaying() {
         val track = Engine.currentTrack() ?: return
