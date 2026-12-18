@@ -1421,25 +1421,32 @@ private fun showRecentlyPlayed() {
         }
 
         miniDeck = DeckAnimationView(this).apply {
-            setStyle(miniAnimationStyle)
-            setArtwork(Engine.currentTrack()?.let { artwork(it) })
-            setPlaying(Engine.isPlaying)
+    setStyle(miniAnimationStyle)
+    setArtwork(null)
+    setPlaying(Engine.isPlaying)
+}
+
+miniDiscContainer?.addView(
+    miniDeck,
+    FrameLayout.LayoutParams(
+        dp(62),
+        dp(62),
+        Gravity.CENTER
+    )
+)
+
+card.addView(
+    miniDiscContainer,
+    LinearLayout.LayoutParams(dp(62), dp(62))
+)
+
+Engine.currentTrack()?.let { track ->
+    miniDeck?.let { deck ->
+        loadArtwork(track, deck) { bitmap ->
+            deck.setArtwork(bitmap)
         }
-
-        miniDiscContainer?.addView(
-            miniDeck,
-            FrameLayout.LayoutParams(
-                dp(62),
-                dp(62),
-                Gravity.CENTER
-            )
-        )
-
-        card.addView(
-            miniDiscContainer,
-            LinearLayout.LayoutParams(dp(62), dp(62))
-        )
     }
+}
 
     val info = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
