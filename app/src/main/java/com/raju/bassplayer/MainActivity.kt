@@ -2296,6 +2296,92 @@ private fun showSongMenu(track: Track) {
     }
 
     col.addView(
+        section("PARAMETRIC EQ", "Customize frequency and Q factor for each band")
+
+for (i in 0 until Engine.eqBands()) {
+
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(skin.card, 12)
+        setPadding(dp(12), dp(9), dp(12), dp(9))
+    }
+
+    val title = label(
+        "${Engine.eqHz(i)} Hz  •  Q ${"%.1f".format(Engine.eqQ(i))}",
+        13f,
+        skin.text,
+        true
+    )
+
+    card.addView(title, lp(MATCH, WRAP))
+
+    card.addView(
+        label("FREQUENCY", 10f, skin.sub, true),
+        lp(MATCH, WRAP, 0, 5)
+    )
+
+    val frequencyBar = SeekBar(this).apply {
+        max = 19980
+        progress = (Engine.eqHz(i) - 20).coerceIn(0, max)
+    }
+
+    frequencyBar.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                if (fromUser) {
+                    val hz = progress + 20
+                    Engine.setEqFrequency(i, hz)
+                    title.text =
+                        "$hz Hz  •  Q ${"%.1f".format(Engine.eqQ(i))}"
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+    )
+
+    card.addView(frequencyBar, lp(MATCH, WRAP))
+
+    card.addView(
+        label("Q FACTOR", 10f, skin.sub, true),
+        lp(MATCH, WRAP, 0, 5)
+    )
+
+    val qBar = SeekBar(this).apply {
+        max = 99
+        progress = ((Engine.eqQ(i) - 0.1f) * 10f)
+            .toInt().coerceIn(0, 99)
+    }
+
+    qBar.setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
+            ) {
+                if (fromUser) {
+                    val q = 0.1f + progress / 10f
+                    Engine.setEqQ(i, q)
+                    title.text =
+                        "${Engine.eqHz(i)} Hz  •  Q ${"%.1f".format(q)}"
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+    )
+
+    card.addView(qBar, lp(MATCH, WRAP))
+
+    col.addView(card, lp(MATCH, WRAP, 0, 6))
+}
         button("↺  RESET EQUALIZER") {
             Engine.resetEq()
             showTab(3)
