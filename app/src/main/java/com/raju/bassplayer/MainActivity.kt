@@ -1955,6 +1955,7 @@ private fun showSongMenu(track: Track) {
             "Artist: ${track.artist}\n" +
             "Album: ${track.album}\n" +
             "Duration: $durationText\n" +
+            "Genre: ${track.genre}\n" +
             "Folder: ${track.folder}"
         )
         .setPositiveButton("OK", null)
