@@ -1578,8 +1578,7 @@ private fun refreshHomePlayer() {
             view,
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
-
-        refreshHomePlayer()
+        
         refresh()
     }
 
