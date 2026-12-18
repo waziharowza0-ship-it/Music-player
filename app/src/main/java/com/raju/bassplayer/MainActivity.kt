@@ -2969,23 +2969,29 @@ private fun showLyrics(track: Track) {
             }
 
             val lyricsText = TextView(this).apply {
-                text = result.lyrics
-                textSize = 16f
-                setTextColor(skin.text)
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-            }
+    text = result.lyrics
+    textSize = 17f
+    setTextColor(skin.text)
+    setPadding(dp(18), dp(16), dp(18), dp(16))
+    setLineSpacing(dp(6).toFloat(), 1f)
+    textIsSelectable = true
+}
 
-            val scrollView = ScrollView(this).apply {
-                addView(lyricsText)
-            }
+val scrollView = ScrollView(this).apply {
+    addView(lyricsText)
+    isFillViewport = true
+}
 
-            dialog.setView(scrollView)
-            dialog.setTitle(
-                if (result.synced) "♪ SYNCED LYRICS"
-                else "♪ LYRICS"
-            )
-        }
-    }
+dialog.setView(scrollView)
+dialog.setTitle(
+    if (result.synced) "♪ SYNCED LYRICS"
+    else "♪ LYRICS"
+)
+
+dialog.window?.setLayout(
+    (resources.displayMetrics.widthPixels * 0.90f).toInt(),
+    (resources.displayMetrics.heightPixels * 0.75f).toInt()
+)
 }
 private fun showSleepTimer() {
     val input = EditText(this).apply {
