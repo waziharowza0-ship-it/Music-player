@@ -917,6 +917,9 @@ fun setMonoAudio(enabled: Boolean) {
 					val albumIndex = cursor.getColumnIndexOrThrow(
     					MediaStore.Audio.Media.ALBUM
 					)
+					val durationIndex = cursor.getColumnIndexOrThrow(
+    					MediaStore.Audio.Media.DURATION
+					)
                     val dataIndex = cursor.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.DATA
                     )
