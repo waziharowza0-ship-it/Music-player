@@ -2528,7 +2528,27 @@ private fun nowPlayingView(track: Track): View {
         },
         lp(MATCH, WRAP, 4, 5)
     )
+val albumCover = ImageView(this).apply {
+    scaleType = ImageView.ScaleType.CENTER_CROP
+    background = rounded(skin.card, 18)
+    setImageResource(android.R.drawable.ic_menu_gallery)
+}
 
+root.addView(
+    albumCover,
+    LinearLayout.LayoutParams(
+        MATCH,
+        dp(240)
+    ).apply {
+        setMargins(dp(12), dp(12), dp(12), dp(18))
+    }
+)
+
+loadArtwork(track, albumCover) { bitmap ->
+    if (bitmap != null) {
+        albumCover.setImageBitmap(bitmap)
+    }
+}
     root.addView(
         label(track.artist, 15f, skin.sub).apply {
             gravity = Gravity.CENTER
