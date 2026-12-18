@@ -1447,7 +1447,7 @@ Engine.currentTrack()?.let { track ->
         }
     }
 }
-
+}
     val info = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_VERTICAL
