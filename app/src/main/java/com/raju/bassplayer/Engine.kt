@@ -26,7 +26,8 @@ data class Track(
     val uri: Uri,
     val title: String,
     val artist: String,
-    val folder: String
+    val folder: String,
+    val album: String = "Unknown Album"
 )
 
 object Engine {
