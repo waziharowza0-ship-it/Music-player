@@ -134,7 +134,9 @@ object Engine {
             prefs.getInt("virtualizerStrength", 400).coerceIn(0, 1000)
 
         loadSavedEq()
-
+audioLab.setBalance(prefs.getFloat("audioBalance", 0f))
+audioLab.setStereoWidth(prefs.getFloat("stereoWidth", 1f))
+audioLab.setMono(prefs.getBoolean("monoAudio", false))
         player = ExoPlayer.Builder(
     app,
     RajuRenderersFactory(app, tenBandEq, audioLab)
