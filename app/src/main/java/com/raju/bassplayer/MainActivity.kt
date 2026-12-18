@@ -1958,6 +1958,11 @@ private fun showSongMenu(track: Track) {
         totalSeconds % 60
     )
 
+    val sizeMb = track.fileSize / (1024.0 * 1024.0)
+    val bitrate = if (track.duration > 0) {
+        (track.fileSize * 8 / track.duration).toInt()
+    } else 0
+
     AlertDialog.Builder(this)
         .setTitle("Song Information")
         .setMessage(
@@ -1966,6 +1971,8 @@ private fun showSongMenu(track: Track) {
             "Album: ${track.album}\n" +
             "Duration: $durationText\n" +
             "Genre: ${track.genre}\n" +
+            "File Size: %.2f MB\n".format(sizeMb) +
+            "Average Bitrate: $bitrate kbps\n" +
             "Folder: ${track.folder}"
         )
         .setPositiveButton("OK", null)
