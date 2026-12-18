@@ -2403,19 +2403,8 @@ private fun themeView(): View {
     }
 
     private fun artwork(track: Track): Bitmap? {
-        return try {
-            val retriever = MediaMetadataRetriever()
-            retriever.setDataSource(this, track.uri)
-            val data = retriever.embeddedPicture
-            retriever.release()
-            data?.let {
-                BitmapFactory.decodeByteArray(data, 0, data.size)
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
+    return null
+}
     private fun openNowPlaying() {
         val track = Engine.currentTrack() ?: return
         largeDeck?.setPlaying(false)
