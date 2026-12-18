@@ -936,13 +936,16 @@ fun setMonoAudio(enabled: Boolean) {
                             .ifEmpty { "Music" }
 
                         list.add(
-                            Track(
-                                uri,
-                                cursor.getString(titleIndex) ?: "Track",
-                                artist,
-                                folder
-                            )
-                        )
+    	Track(
+        uri,
+        cursor.getString(titleIndex) ?: "Track",
+        artist,
+        folder,
+        cursor.getString(albumIndex)
+            ?.takeIf { it.isNotBlank() && it != "<unknown>" }
+            ?: "Unknown Album"
+    )
+)
                     }
                 }
             } catch (_: Exception) {}
