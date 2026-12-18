@@ -1991,7 +1991,15 @@ private fun showSongMenu(track: Track) {
                         AlertDialog.Builder(this)
                             .setTitle("Album Art")
                             .setView(iv)
-                            .setPositiveButton("Close", null)
+                            .setPositiveButton("বাংলা Lyrics খুঁজুন") { _, _ ->
+    val query = "${track.title} ${track.artist} বাংলা lyrics"
+    val url = "https://www.google.com/search?q=" + Uri.encode(query)
+
+    startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    )
+}
+.setNegativeButton("বন্ধ", null)
                             .show()
                     } else {
                         Toast.makeText(
