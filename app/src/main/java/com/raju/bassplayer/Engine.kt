@@ -59,8 +59,6 @@ object Engine {
     private var fadeInStartedAt = 0L
     private var fadeMonitor: Runnable? = null
 
-    private val frequencies = TenBandEqualizer.FREQUENCIES
-
     private val presetNames = listOf(
         "Flat", "Pop", "Rock", "Jazz", "Classical",
         "Dance", "Bass Boost", "Treble Boost", "Vocal", "Acoustic"
@@ -259,6 +257,17 @@ object Engine {
             prefs.getFloat("softwareEq$index", 0f)
         }
         tenBandEq.setAllGains(values)
+
+        for (i in 0 until 10) {
+            val frequency = prefs.getInt(
+                "eqFrequency$i",
+                TenBandEqualizer.FREQUENCIES[i]
+            )
+            val q = prefs.getFloat("eqQ$i", 1f)
+
+            tenBandEq.setBandFrequency(i, frequency)
+            tenBandEq.setBandQ(i, q)
+        }
     }
 
     fun eqAvailable(): Boolean = true
@@ -271,7 +280,38 @@ object Engine {
     }
 
     fun eqBands(): Int = 10
-    fun eqHz(i: Int): Int = frequencies.getOrElse(i) { 0 }
+
+    fun eqHz(i: Int): Int =
+        tenBandEq.getBandFrequency(i)
+
+    fun eqQ(i: Int): Float =
+        tenBandEq.getBandQ(i)
+
+    fun setEqFrequency(i: Int, hz: Int) {
+        if (i !in 0..9) return
+
+        val value = hz.coerceIn(20, 20000)
+        tenBandEq.setBandFrequency(i, value)
+
+        prefs.edit()
+            .putInt("eqFrequency$i", value)
+            .apply()
+
+        notifyChanged()
+    }
+
+    fun setEqQ(i: Int, q: Float) {
+        if (i !in 0..9) return
+
+        val value = q.coerceIn(0.1f, 10f)
+        tenBandEq.setBandQ(i, value)
+
+        prefs.edit()
+            .putFloat("eqQ$i", value)
+            .apply()
+
+        notifyChanged()
+    }
 
     fun eqLevel(i: Int): Int =
         (tenBandEq.getBandGain(i) * 100).toInt()
@@ -319,11 +359,17 @@ object Engine {
         tenBandEq.resetEqualizer()
 
         val edit = prefs.edit().putInt("preset", 0)
+
         for (i in 0 until 10) {
             edit.putFloat("softwareEq$i", 0f)
+            edit.putInt(
+                "eqFrequency$i",
+                TenBandEqualizer.FREQUENCIES[i]
+            )
+            edit.putFloat("eqQ$i", 1f)
         }
-        edit.apply()
 
+        edit.apply()
         notifyChanged()
     }
 
@@ -376,11 +422,12 @@ object Engine {
         tenBandEq.setAllGains(values)
 
         val edit = prefs.edit().putInt("preset", -1)
+
         for (i in 0 until 10) {
             edit.putFloat("softwareEq$i", values[i])
         }
-        edit.apply()
 
+        edit.apply()
         notifyChanged()
         return true
     }
@@ -450,18 +497,22 @@ object Engine {
     fun setBassStrength(value: Int) {
         bassStrength = value.coerceIn(0, 1000)
         prefs.edit().putInt("bassStrength", bassStrength).apply()
+
         try {
             bass?.setStrength(bassStrength.toShort())
         } catch (_: Exception) {}
+
         notifyChanged()
     }
 
     fun toggleBass() {
         bassEnabled = !bassEnabled
         prefs.edit().putBoolean("bassEnabled", bassEnabled).apply()
+
         try {
             bass?.enabled = bassEnabled
         } catch (_: Exception) {}
+
         notifyChanged()
     }
 
@@ -473,6 +524,7 @@ object Engine {
 
     fun setVirtualizerStrength(value: Int) {
         virtualizerStrength = value.coerceIn(0, 1000)
+
         prefs.edit()
             .putInt("virtualizerStrength", virtualizerStrength)
             .apply()
@@ -486,6 +538,7 @@ object Engine {
 
     fun toggleVirtualizer() {
         virtualizerEnabled = !virtualizerEnabled
+
         prefs.edit()
             .putBoolean("virtualizerEnabled", virtualizerEnabled)
             .apply()
@@ -520,32 +573,34 @@ object Engine {
         if (list.isEmpty() || start !in list.indices) return
 
         context = list
+
         val recent = try {
-    org.json.JSONArray(
-        prefs.getString("recentlyPlayed", "[]")
-    )
-} catch (e: Exception) {
-    org.json.JSONArray()
-}
+            org.json.JSONArray(
+                prefs.getString("recentlyPlayed", "[]")
+            )
+        } catch (e: Exception) {
+            org.json.JSONArray()
+        }
 
-val recentList = mutableListOf<String>()
-recentList.add(list[start].uri.toString())
+        val recentList = mutableListOf<String>()
+        recentList.add(list[start].uri.toString())
 
-for (i in 0 until recent.length()) {
-    val uri = recent.optString(i)
-    if (uri != list[start].uri.toString()) {
-        recentList.add(uri)
-    }
-}
+        for (i in 0 until recent.length()) {
+            val uri = recent.optString(i)
+            if (uri != list[start].uri.toString()) {
+                recentList.add(uri)
+            }
+        }
 
-val updated = org.json.JSONArray()
-recentList.take(50).forEach {
-    updated.put(it)
-}
+        val updated = org.json.JSONArray()
+        recentList.take(50).forEach {
+            updated.put(it)
+        }
 
-prefs.edit()
-    .putString("recentlyPlayed", updated.toString())
-    .apply()
+        prefs.edit()
+            .putString("recentlyPlayed", updated.toString())
+            .apply()
+
         errors = 0
 
         if (shuffle) {
@@ -709,10 +764,15 @@ prefs.edit()
 
     fun setPlaybackSpeed(speed: Float) {
         val value = speed.coerceIn(0.5f, 2f)
+
         try {
             player.playbackParameters =
                 PlaybackParameters(value, 1f)
-            prefs.edit().putFloat("playbackSpeed", value).apply()
+
+            prefs.edit()
+                .putFloat("playbackSpeed", value)
+                .apply()
+
             notifyChanged()
         } catch (_: Exception) {}
     }
@@ -861,209 +921,216 @@ prefs.edit()
             }
         }.start()
     }
-// CUSTOM PLAYLISTS
 
-private fun playlistNames(): MutableSet<String> {
-    return HashSet(
-        prefs.getStringSet("customPlaylistNames", emptySet())
-            ?: emptySet()
-    )
-}
+    // CUSTOM PLAYLISTS
 
-fun customPlaylistNames(): List<String> {
-    return playlistNames().sorted()
-}
-
-fun createPlaylist(name: String): Boolean {
-    val cleanName = name.trim()
-
-    if (cleanName.isEmpty() || cleanName.length > 40) {
-        return false
+    private fun playlistNames(): MutableSet<String> {
+        return HashSet(
+            prefs.getStringSet("customPlaylistNames", emptySet())
+                ?: emptySet()
+        )
     }
 
-    val names = playlistNames()
-
-    if (names.contains(cleanName)) return false
-
-    names.add(cleanName)
-
-    prefs.edit()
-        .putStringSet("customPlaylistNames", names)
-        .putStringSet("customPlaylist_$cleanName", emptySet())
-        .apply()
-
-    notifyChanged()
-    return true
-}
-
-fun addToPlaylist(name: String, track: Track): Boolean {
-    if (!playlistNames().contains(name)) return false
-
-    val songs = HashSet(
-        prefs.getStringSet("customPlaylist_$name", emptySet())
-            ?: emptySet()
-    )
-
-    songs.add(track.uri.toString())
-
-    prefs.edit()
-        .putStringSet("customPlaylist_$name", songs)
-        .apply()
-
-    notifyChanged()
-    return true
-}
-
-fun playlistTracks(name: String): List<Track> {
-    val songs = prefs.getStringSet(
-        "customPlaylist_$name", emptySet()
-    ) ?: emptySet()
-
-    val available = tracks.filter {
-        songs.contains(it.uri.toString())
+    fun customPlaylistNames(): List<String> {
+        return playlistNames().sorted()
     }
 
-    val savedOrder = prefs.getString(
-        "customPlaylistOrder_$name", null
-    ) ?: return available
+    fun createPlaylist(name: String): Boolean {
+        val cleanName = name.trim()
 
-    return try {
-        val json = org.json.JSONArray(savedOrder)
-        val remaining = available.associateBy {
-            it.uri.toString()
-        }.toMutableMap()
+        if (cleanName.isEmpty() || cleanName.length > 40) {
+            return false
+        }
 
-        val ordered = mutableListOf<Track>()
+        val names = playlistNames()
 
-        for (i in 0 until json.length()) {
-            val uri = json.getString(i)
-            remaining.remove(uri)?.let {
-                ordered.add(it)
+        if (names.contains(cleanName)) return false
+
+        names.add(cleanName)
+
+        prefs.edit()
+            .putStringSet("customPlaylistNames", names)
+            .putStringSet("customPlaylist_$cleanName", emptySet())
+            .apply()
+
+        notifyChanged()
+        return true
+    }
+
+    fun addToPlaylist(name: String, track: Track): Boolean {
+        if (!playlistNames().contains(name)) return false
+
+        val songs = HashSet(
+            prefs.getStringSet("customPlaylist_$name", emptySet())
+                ?: emptySet()
+        )
+
+        songs.add(track.uri.toString())
+
+        prefs.edit()
+            .putStringSet("customPlaylist_$name", songs)
+            .apply()
+
+        notifyChanged()
+        return true
+    }
+
+    fun playlistTracks(name: String): List<Track> {
+        val songs = prefs.getStringSet(
+            "customPlaylist_$name", emptySet()
+        ) ?: emptySet()
+
+        val available = tracks.filter {
+            songs.contains(it.uri.toString())
+        }
+
+        val savedOrder = prefs.getString(
+            "customPlaylistOrder_$name", null
+        ) ?: return available
+
+        return try {
+            val json = org.json.JSONArray(savedOrder)
+            val remaining = available.associateBy {
+                it.uri.toString()
+            }.toMutableMap()
+
+            val ordered = mutableListOf<Track>()
+
+            for (i in 0 until json.length()) {
+                val uri = json.getString(i)
+                remaining.remove(uri)?.let {
+                    ordered.add(it)
+                }
+            }
+
+            ordered.addAll(remaining.values)
+            ordered
+        } catch (e: Exception) {
+            available
+        }
+    }
+
+    fun removeFromPlaylist(name: String, track: Track) {
+        val songs = HashSet(
+            prefs.getStringSet("customPlaylist_$name", emptySet())
+                ?: emptySet()
+        )
+
+        songs.remove(track.uri.toString())
+
+        prefs.edit()
+            .putStringSet("customPlaylist_$name", songs)
+            .apply()
+
+        notifyChanged()
+    }
+
+    fun renamePlaylist(oldName: String, newName: String): Boolean {
+        val cleanName = newName.trim()
+        val names = playlistNames()
+
+        if (cleanName.isEmpty() || cleanName.length > 40) return false
+        if (names.contains(cleanName)) return false
+        if (!names.contains(oldName)) return false
+
+        val songs = prefs.getStringSet(
+            "customPlaylist_$oldName", emptySet()
+        ) ?: emptySet()
+
+        val order = prefs.getString(
+            "customPlaylistOrder_$oldName", null
+        )
+
+        names.remove(oldName)
+        names.add(cleanName)
+
+        prefs.edit()
+            .putStringSet("customPlaylistNames", names)
+            .putStringSet("customPlaylist_$cleanName", songs)
+            .remove("customPlaylist_$oldName")
+            .apply {
+                if (order != null) {
+                    putString("customPlaylistOrder_$cleanName", order)
+                }
+                remove("customPlaylistOrder_$oldName")
+                apply()
+            }
+
+        notifyChanged()
+        return true
+    }
+
+    fun deletePlaylist(name: String) {
+        val names = playlistNames()
+        names.remove(name)
+
+        prefs.edit()
+            .putStringSet("customPlaylistNames", names)
+            .remove("customPlaylist_$name")
+            .apply()
+
+        notifyChanged()
+    }
+
+    fun reorderPlaylist(
+        name: String,
+        fromIndex: Int,
+        toIndex: Int
+    ) {
+        val songs = playlistTracks(name).toMutableList()
+
+        if (fromIndex !in songs.indices ||
+            toIndex !in songs.indices
+        ) return
+
+        val moved = songs.removeAt(fromIndex)
+        songs.add(toIndex, moved)
+
+        val orderedUris = org.json.JSONArray()
+
+        songs.forEach {
+            orderedUris.put(it.uri.toString())
+        }
+
+        prefs.edit()
+            .putString(
+                "customPlaylistOrder_$name",
+                orderedUris.toString()
+            )
+            .apply()
+
+        notifyChanged()
+    }
+
+    fun recentlyPlayedTracks(): List<Track> {
+        val recent = try {
+            org.json.JSONArray(
+                prefs.getString("recentlyPlayed", "[]")
+            )
+        } catch (e: Exception) {
+            org.json.JSONArray()
+        }
+
+        val result = mutableListOf<Track>()
+
+        for (i in 0 until recent.length()) {
+            val uri = recent.optString(i)
+            tracks.find { it.uri.toString() == uri }?.let {
+                result.add(it)
             }
         }
 
-        ordered.addAll(remaining.values)
-        ordered
-    } catch (e: Exception) {
-        available
-    }
-}
-
-fun removeFromPlaylist(name: String, track: Track) {
-    val songs = HashSet(
-        prefs.getStringSet("customPlaylist_$name", emptySet())
-            ?: emptySet()
-    )
-
-    songs.remove(track.uri.toString())
-
-    prefs.edit()
-        .putStringSet("customPlaylist_$name", songs)
-        .apply()
-
-    notifyChanged()
-}
-fun renamePlaylist(oldName: String, newName: String): Boolean {
-    val cleanName = newName.trim()
-    val names = playlistNames()
-
-    if (cleanName.isEmpty() || cleanName.length > 40) return false
-    if (names.contains(cleanName)) return false
-    if (!names.contains(oldName)) return false
-
-    val songs = prefs.getStringSet(
-        "customPlaylist_$oldName", emptySet()
-    ) ?: emptySet()
-
-    val order = prefs.getString(
-        "customPlaylistOrder_$oldName", null
-    )
-
-    names.remove(oldName)
-    names.add(cleanName)
-
-    prefs.edit()
-        .putStringSet("customPlaylistNames", names)
-        .putStringSet("customPlaylist_$cleanName", songs)
-        .remove("customPlaylist_$oldName")
-        .apply {
-            if (order != null) {
-                putString("customPlaylistOrder_$cleanName", order)
-            }
-            remove("customPlaylistOrder_$oldName")
-            apply()
-        }
-
-    notifyChanged()
-    return true
-}
-fun deletePlaylist(name: String) {
-    val names = playlistNames()
-    names.remove(name)
-
-    prefs.edit()
-        .putStringSet("customPlaylistNames", names)
-        .remove("customPlaylist_$name")
-        .apply()
-
-    notifyChanged()
-}
-fun reorderPlaylist(
-    name: String,
-    fromIndex: Int,
-    toIndex: Int
-) {
-    val songs = playlistTracks(name).toMutableList()
-
-    if (fromIndex !in songs.indices ||
-        toIndex !in songs.indices
-    ) return
-
-    val moved = songs.removeAt(fromIndex)
-    songs.add(toIndex, moved)
-
-    val orderedUris = org.json.JSONArray()
-
-    songs.forEach {
-        orderedUris.put(it.uri.toString())
+        return result
     }
 
-    prefs.edit()
-        .putString(
-            "customPlaylistOrder_$name",
-            orderedUris.toString()
-        )
-        .apply()
+    fun clearRecentlyPlayed() {
+        prefs.edit()
+            .remove("recentlyPlayed")
+            .apply()
 
-    notifyChanged()
-}
-fun recentlyPlayedTracks(): List<Track> {
-    val recent = try {
-        org.json.JSONArray(
-            prefs.getString("recentlyPlayed", "[]")
-        )
-    } catch (e: Exception) {
-        org.json.JSONArray()
+        notifyChanged()
     }
 
-    val result = mutableListOf<Track>()
-
-    for (i in 0 until recent.length()) {
-        val uri = recent.optString(i)
-        tracks.find { it.uri.toString() == uri }?.let {
-            result.add(it)
-        }
-    }
-
-    return result
-}
-fun clearRecentlyPlayed() {
-    prefs.edit()
-        .remove("recentlyPlayed")
-        .apply()
-
-    notifyChanged()
-}
     // LISTENERS
 
     fun addListener(l: () -> Unit) {
