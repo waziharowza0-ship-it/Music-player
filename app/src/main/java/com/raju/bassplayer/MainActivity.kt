@@ -2295,7 +2295,6 @@ private fun showSongMenu(track: Track) {
         col.addView(row, lp(MATCH, WRAP, 0, 4))
     }
 
-    col.addView(
         section("PARAMETRIC EQ", "Customize frequency and Q factor for each band")
 
 for (i in 0 until Engine.eqBands()) {
@@ -2382,6 +2381,7 @@ for (i in 0 until Engine.eqBands()) {
 
     col.addView(card, lp(MATCH, WRAP, 0, 6))
 }
+    col.addView(
         button("↺  RESET EQUALIZER") {
             Engine.resetEq()
             showTab(3)
