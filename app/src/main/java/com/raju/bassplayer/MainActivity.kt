@@ -3417,9 +3417,16 @@ private fun nowPlayingView(track: Track): View {
         setPadding(dp(10), dp(10), dp(10), dp(10))
     }
 
-    actions.addView(
+        actions.addView(
         button("☷  PLAYBACK QUEUE") {
             showPlaybackQueue()
+        }.apply {
+            setTextColor(neonBlue)
+            background = GradientDrawable().apply {
+                setColor(panel)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonBlue)
+            }
         },
         lp(MATCH, dp(48), 3, 6)
     )
