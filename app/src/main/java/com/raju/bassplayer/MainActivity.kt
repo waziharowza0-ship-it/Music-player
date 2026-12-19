@@ -774,7 +774,13 @@ private fun showAdvancedMenu() {
         rememberScreen()
         showPlaylists()
     }
-
+addLibraryCard(
+    "🎤  ARTISTS & ALBUMS",
+    "শিল্পী ও অ্যালবাম অনুযায়ী গান"
+) {
+    rememberScreen()
+    showArtistAlbumBrowser()
+}
     addLibraryCard(
         "＋  SCAN MUSIC",
         "নতুন গান খুঁজে যোগ করুন"
