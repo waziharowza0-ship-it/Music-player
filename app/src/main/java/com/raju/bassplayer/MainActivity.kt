@@ -3709,7 +3709,7 @@ private fun showPlaybackControls() {
         kotlin.math.abs(values[it] - current)
     } ?: 2
 
-    AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
         .setTitle("PLAYBACK SPEED")
         .setSingleChoiceItems(speeds, selected) { dialog, which ->
             Engine.setPlaybackSpeed(values[which])
@@ -3721,7 +3721,20 @@ private fun showPlaybackControls() {
             dialog.dismiss()
         }
         .setNegativeButton("CLOSE", null)
-        .show()
+        .create()
+
+    dialog.setOnShowListener {
+        dialog.window?.setBackgroundDrawable(
+            GradientDrawable().apply {
+                setColor(Color.rgb(5, 7, 18))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(190, 40, 255))
+            }
+        )
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            ?.setTextColor(Color.rgb(0, 190, 255))
+    }
+    dialog.show()
 }
     private fun formatTime(ms: Int): String {
         val total = (ms / 1000).coerceAtLeast(0)
