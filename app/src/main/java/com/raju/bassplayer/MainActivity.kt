@@ -2484,7 +2484,142 @@ private fun showSongMenu(track: Track) {
 
     return scroll(col)
 }
+private inner class VerticalEqSlider(
+    private val band: Int,
+    private val minValue: Int,
+    private val maxValue: Int,
+    private val onChanged: (Int) -> Unit
+) : View(this@MainActivity) {
 
+    private val trackPaint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG
+    )
+
+    private val glowPaint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG
+    )
+
+    private val knobPaint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG
+    )
+
+    private val textPaint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG
+    )
+
+    private var currentValue = Engine.eqLevel(band)
+        .coerceIn(minValue, maxValue)
+
+    private val blue = Color.rgb(0, 190, 255)
+    private val purple = Color.rgb(190, 40, 255)
+
+    init {
+        isClickable = true
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+
+        val cx = width / 2f
+        val top = dp(18).toFloat()
+        val bottom = height - dp(35).toFloat()
+        val usable = bottom - top
+
+        val fraction =
+            (currentValue - minValue).toFloat() /
+                (maxValue - minValue).toFloat()
+
+        val knobY = bottom - fraction * usable
+
+        trackPaint.color = Color.rgb(55, 60, 85)
+        trackPaint.strokeWidth = dp(3).toFloat()
+        trackPaint.strokeCap = android.graphics.Paint.Cap.ROUND
+
+        canvas.drawLine(cx, top, cx, bottom, trackPaint)
+
+        glowPaint.color = blue
+        glowPaint.strokeWidth = dp(4).toFloat()
+        glowPaint.strokeCap = android.graphics.Paint.Cap.ROUND
+        glowPaint.setShadowLayer(dp(9).toFloat(), 0f, 0f, blue)
+
+        canvas.drawLine(cx, knobY, cx, bottom, glowPaint)
+        glowPaint.clearShadowLayer()
+
+        knobPaint.color = purple
+        knobPaint.setShadowLayer(dp(9).toFloat(), 0f, 0f, purple)
+
+        canvas.drawCircle(
+            cx,
+            knobY,
+            dp(11).toFloat(),
+            knobPaint
+        )
+
+        knobPaint.clearShadowLayer()
+        knobPaint.color = Color.WHITE
+
+        canvas.drawCircle(
+            cx,
+            knobY,
+            dp(5).toFloat(),
+            knobPaint
+        )
+
+        textPaint.color = skin.text
+        textPaint.textSize = dp(11).toFloat()
+        textPaint.textAlign = android.graphics.Paint.Align.CENTER
+        textPaint.typeface = Typeface.DEFAULT_BOLD
+
+        val db = "%.1f".format(currentValue / 100f)
+
+        canvas.drawText(
+            db,
+            cx,
+            height - dp(8).toFloat(),
+            textPaint
+        )
+    }
+
+    override fun onTouchEvent(
+        event: android.view.MotionEvent
+    ): Boolean {
+
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN,
+            android.view.MotionEvent.ACTION_MOVE -> {
+
+                val top = dp(18).toFloat()
+                val bottom = height - dp(35).toFloat()
+
+                val fraction = (
+                    (bottom - event.y) /
+                        (bottom - top)
+                    ).coerceIn(0f, 1f)
+
+                currentValue = (
+                    minValue +
+                        fraction * (maxValue - minValue)
+                    ).toInt()
+
+                onChanged(currentValue)
+                invalidate()
+                return true
+            }
+
+            android.view.MotionEvent.ACTION_UP -> {
+                performClick()
+                return true
+            }
+        }
+
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
     private fun equalizerView(): View {
     val col = column()
     col.setBackgroundColor(Color.rgb(5, 7, 18))
