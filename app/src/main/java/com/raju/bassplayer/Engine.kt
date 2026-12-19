@@ -598,9 +598,6 @@ fun playQueueItem(index: Int) {
     load()
 }
 
-        .setNegativeButton("CLOSE", null)
-        .show()
-}
     fun duration(): Int = try {
         if (!::player.isInitialized || player.duration < 0) 0
         else player.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
