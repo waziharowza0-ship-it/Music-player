@@ -3164,9 +3164,25 @@ private fun loadArtwork(
 
     
 private fun nowPlayingView(track: Track): View {
-    val root = column()
-    root.gravity = Gravity.CENTER_HORIZONTAL
-    root.setPadding(dp(18), dp(12), dp(18), dp(20))
+    val neonBlue = Color.rgb(0, 190, 255)
+    val neonPurple = Color.rgb(190, 40, 255)
+    val dark = Color.rgb(5, 7, 18)
+    val panel = Color.rgb(15, 18, 38)
+    val white = Color.WHITE
+
+    val root = column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(16), dp(10), dp(16), dp(18))
+        setBackgroundColor(dark)
+    }
+
+    fun neonCard(): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(panel)
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), neonPurple)
+        }
+    }
 
     val header = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -3174,63 +3190,79 @@ private fun nowPlayingView(track: Track): View {
     }
 
     header.addView(
-        label("NOW PLAYING", 14f, skin.sub, true),
+        label("RAJU  •  NOW PLAYING", 16f, neonBlue, true),
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
 
     header.addView(
-        control("⌄", 25f) { closeNowPlaying() },
-        lp(dp(46), dp(46))
+        control("⌄", 27f) { closeNowPlaying() },
+        lp(dp(48), dp(48))
     )
 
-    root.addView(header, lp(MATCH, dp(50)))
+    root.addView(header, lp(MATCH, dp(52)))
+
+    val coverPanel = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = neonCard()
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+    }
+
+    val albumCover = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = rounded(dark, 18)
+        setImageResource(android.R.drawable.ic_menu_gallery)
+    }
+
+    coverPanel.addView(
+        albumCover,
+        lp(MATCH, dp(225))
+    )
 
     root.addView(
-        label(track.title, 22f, skin.text, true).apply {
+        coverPanel,
+        lp(MATCH, WRAP, 8, 16)
+    )
+
+    loadArtwork(track, albumCover) { bitmap ->
+        if (bitmap != null) {
+            albumCover.setImageBitmap(bitmap)
+        }
+    }
+
+    root.addView(
+        label(track.title, 21f, white, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
         },
-        lp(MATCH, WRAP, 4, 5)
+        lp(MATCH, WRAP, 8, 4)
     )
-val albumCover = ImageView(this).apply {
-    scaleType = ImageView.ScaleType.CENTER_CROP
-    background = rounded(skin.card, 18)
-    setImageResource(android.R.drawable.ic_menu_gallery)
-}
 
-root.addView(
-    albumCover,
-    LinearLayout.LayoutParams(
-        MATCH,
-        dp(240)
-    ).apply {
-        setMargins(dp(12), dp(12), dp(12), dp(18))
-    }
-)
-
-loadArtwork(track, albumCover) { bitmap ->
-    if (bitmap != null) {
-        albumCover.setImageBitmap(bitmap)
-    }
-}
     root.addView(
-        label(track.artist, 15f, skin.sub).apply {
+        label(track.artist, 14f, neonBlue).apply {
             gravity = Gravity.CENTER
             maxLines = 1
         },
-        lp(MATCH, WRAP, 4, 12)
+        lp(MATCH, WRAP, 2, 12)
     )
 
     val seek = SeekBar(this).apply {
         max = maxOf(1, Engine.duration())
         progress = Engine.position().coerceIn(0, max)
+        progressTintList =
+            android.content.res.ColorStateList.valueOf(neonPurple)
+        thumbTintList =
+            android.content.res.ColorStateList.valueOf(neonBlue)
     }
+
     detailSeek = seek
 
     seek.setOnSeekBarChangeListener(
         object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(
-                s: SeekBar?, progress: Int, fromUser: Boolean
+                s: SeekBar?,
+                progress: Int,
+                fromUser: Boolean
             ) {
                 if (fromUser) Engine.seekTo(progress)
             }
@@ -3240,90 +3272,138 @@ loadArtwork(track, albumCover) { bitmap ->
         }
     )
 
-    root.addView(seek, lp(MATCH, WRAP, 4, 10))
+    root.addView(seek, lp(MATCH, WRAP, 8, 2))
 
     val times = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    timeCurrent = label(formatTime(Engine.position()), 12f, skin.sub)
-    timeTotal = label(formatTime(Engine.duration()), 12f, skin.sub)
+    timeCurrent = label(
+        formatTime(Engine.position()), 12f, neonBlue
+    )
 
-    times.addView(timeCurrent, LinearLayout.LayoutParams(0, WRAP, 1f))
+    timeTotal = label(
+        formatTime(Engine.duration()), 12f, neonBlue
+    )
+
+    times.addView(
+        timeCurrent,
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
+
     times.addView(timeTotal, lp(WRAP, WRAP))
-    root.addView(times, lp(MATCH, WRAP, 4, 12))
+
+    root.addView(times, lp(MATCH, WRAP, 2, 12))
 
     val controls = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
+        background = neonCard()
+        setPadding(dp(4), dp(5), dp(4), dp(5))
     }
 
     controls.addView(
-        control("⇄", 20f) { Engine.toggleShuffle() },
-        lp(dp(48), dp(58), 2, 4)
+        control("⇄", 21f) {
+            Engine.toggleShuffle()
+        },
+        lp(dp(48), dp(58))
     )
 
     controls.addView(
-        control("⏮", 25f) { Engine.prev() },
-        lp(dp(54), dp(62), 2, 4)
+        control("⏮", 25f) {
+            Engine.prev()
+        },
+        lp(dp(52), dp(58))
     )
 
     detailPlay = control(
         if (Engine.isPlaying) "Ⅱ" else "▶", 30f
     ) {
         Engine.toggle()
-        detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
+        detailPlay?.text =
+            if (Engine.isPlaying) "Ⅱ" else "▶"
         largeDeck?.setPlaying(Engine.isPlaying)
         refreshHomePlayer()
     }
 
     detailPlay?.apply {
-        background = rounded(skin.accent, 50)
-        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.rgb(25, 15, 65))
+            setStroke(dp(3), neonBlue)
+        }
+        setTextColor(white)
         elevation = dp(8).toFloat()
     }
 
-    controls.addView(detailPlay, lp(dp(76), dp(76), 5, 4))
-
     controls.addView(
-        control("⏭", 25f) { Engine.next() },
-        lp(dp(54), dp(62), 2, 4)
+        detailPlay,
+        lp(dp(72), dp(72))
     )
 
     controls.addView(
-        control("↻", 20f) { Engine.cycleRepeat() },
-        lp(dp(48), dp(58), 2, 4)
+        control("⏭", 25f) {
+            Engine.next()
+        },
+        lp(dp(52), dp(58))
     )
 
-    root.addView(controls, lp(MATCH, dp(88), 0, 14))
-    root.addView(
-    button("☷  PLAYBACK QUEUE") {
-        showPlaybackQueue()
-    },
-    lp(MATCH, dp(48), 0, 10)
-)
+    controls.addView(
+        control("↻", 21f) {
+            Engine.cycleRepeat()
+        },
+        lp(dp(48), dp(58))
+    )
 
     root.addView(
-        button("♪  VIEW LYRICS") {
+        controls,
+        lp(MATCH, WRAP, 8, 14)
+    )
+
+    val actions = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = neonCard()
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+    }
+
+    actions.addView(
+        button("☷  PLAYBACK QUEUE") {
+            showPlaybackQueue()
+        },
+        lp(MATCH, dp(48), 3, 6)
+    )
+
+    actions.addView(
+        button("♫  VIEW LYRICS") {
             if (prefs.getBoolean("lyrics_enabled", true)) {
                 showLyrics(track)
             } else {
                 Toast.makeText(
-                    this, "Lyrics is OFF", Toast.LENGTH_SHORT
+                    this,
+                    "Lyrics is OFF",
+                    Toast.LENGTH_SHORT
                 ).show()
             }
         },
-        lp(MATCH, dp(48), 0, 10)
+        lp(MATCH, dp(48), 3, 6)
+    )
+
+    actions.addView(
+        button("⌄  CLOSE PLAYER") {
+            closeNowPlaying()
+        },
+        lp(MATCH, dp(48), 3, 3)
     )
 
     root.addView(
-        button("CLOSE PLAYER") { closeNowPlaying() },
-        lp(MATCH, dp(48), 0, 10)
+        actions,
+        lp(MATCH, WRAP, 4, 12)
     )
 
     return scroll(root)
 }
+
 private fun showPlaybackQueue() {
     val tracks = Engine.queueTracks()
     val current = Engine.queuePosition()
