@@ -3453,9 +3453,16 @@ private fun nowPlayingView(track: Track): View {
         lp(MATCH, dp(48), 3, 6)
     )
 
-    actions.addView(
+        actions.addView(
         button("⌄  CLOSE PLAYER") {
             closeNowPlaying()
+        }.apply {
+            setTextColor(neonBlue)
+            background = GradientDrawable().apply {
+                setColor(panel)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonBlue)
+            }
         },
         lp(MATCH, dp(48), 3, 3)
     )
