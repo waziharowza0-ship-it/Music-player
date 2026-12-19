@@ -2761,14 +2761,7 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
     section("10-BAND EQUALIZER", "Fine tune your music sound")
 
     col.addView(
-        button(
-            if (Engine.isEqEnabled())
-                "●  EQUALIZER ENABLED"
-            else "○  EQUALIZER DISABLED"
-        ) {
-            Engine.toggleEq()
-            showTab(3)
-        },
+        button
         lp(MATCH, dp(46), 0, 8)
     )
 
