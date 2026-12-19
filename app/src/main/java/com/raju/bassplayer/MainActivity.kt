@@ -3604,9 +3604,17 @@ private fun showLyrics(track: Track) {
     }
 }
 private fun showSleepTimer() {
-    val input = EditText(this).apply {
+        val input = EditText(this).apply {
         hint = "Minutes (e.g. 30)"
         inputType = InputType.TYPE_CLASS_NUMBER
+        setTextColor(Color.rgb(0, 190, 255))
+        setHintTextColor(Color.rgb(190, 40, 255))
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(15, 18, 38))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), Color.rgb(190, 40, 255))
+        }
     }
 
     AlertDialog.Builder(this)
