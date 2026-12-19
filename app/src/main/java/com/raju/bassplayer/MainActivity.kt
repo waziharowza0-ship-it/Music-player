@@ -2530,13 +2530,20 @@ val neonPurple = Color.rgb(190, 40, 255)
 
     section("BASS BOOST", "Deep low-frequency enhancement")
 
-    col.addView(
+        col.addView(
         button(
             if (Engine.isBassEnabled()) "●  BASS BOOST ON"
             else "○  BASS BOOST OFF"
         ) {
             Engine.toggleBass()
             showTab(3)
+        }.apply {
+            setTextColor(neonBlue)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 18, 38))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonBlue)
+            }
         },
         lp(MATCH, dp(46), 0, 4)
     )
