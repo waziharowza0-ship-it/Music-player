@@ -3329,13 +3329,17 @@ private fun nowPlayingView(track: Track): View {
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    timeCurrent = label(
-        formatTime(Engine.position()), 12f, neonBlue
-    )
+        timeCurrent = label(
+        formatTime(Engine.position()), 13f, neonBlue, true
+    ).apply {
+        typeface = android.graphics.Typeface.MONOSPACE
+    }
 
     timeTotal = label(
-        formatTime(Engine.duration()), 12f, neonBlue
-    )
+        formatTime(Engine.duration()), 13f, neonPurple, true
+    ).apply {
+        typeface = android.graphics.Typeface.MONOSPACE
+    }
 
     times.addView(
         timeCurrent,
