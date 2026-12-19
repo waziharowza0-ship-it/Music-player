@@ -2628,11 +2628,6 @@ private inner class ParametricGraphView(
         android.graphics.Paint.ANTI_ALIAS_FLAG
     )
 
-    private val frequencies = intArrayOf(
-        31, 62, 125, 250, 500,
-        1000, 2000, 4000, 8000, 16000
-    )
-
     private val blue = Color.rgb(0, 190, 255)
     private val purple = Color.rgb(190, 40, 255)
 
@@ -2666,15 +2661,12 @@ private inner class ParametricGraphView(
         val zeroY = top + graphHeight / 2f
 
         paint.color = Color.rgb(100, 110, 145)
-        paint.strokeWidth = dp(1.5f).toFloat()
         canvas.drawLine(left, zeroY, right, zeroY, paint)
 
         val points = mutableListOf<android.graphics.PointF>()
 
-        for (i in frequencies.indices) {
-            val x = left + graphWidth *
-                (i / (frequencies.size - 1f))
-
+        for (i in 0 until Engine.eqBands()) {
+            val x = left + graphWidth * (i / 9f)
             val gain = Engine.eqLevel(i) / 1200f
             val y = zeroY - gain * graphHeight * 0.42f
 
@@ -2693,7 +2685,6 @@ private inner class ParametricGraphView(
 
         paint.color = blue
         paint.strokeWidth = dp(3).toFloat()
-        paint.style = android.graphics.Paint.Style.STROKE
         paint.setShadowLayer(dp(8).toFloat(), 0f, 0f, blue)
 
         canvas.drawPath(path, paint)
@@ -2702,11 +2693,9 @@ private inner class ParametricGraphView(
         points.forEachIndexed { index, point ->
             paint.style = android.graphics.Paint.Style.FILL
             paint.color = if (index == selectedBand) purple else blue
+
             paint.setShadowLayer(
-                dp(8).toFloat(),
-                0f,
-                0f,
-                paint.color
+                dp(8).toFloat(), 0f, 0f, paint.color
             )
 
             canvas.drawCircle(
@@ -2717,13 +2706,10 @@ private inner class ParametricGraphView(
             )
 
             paint.clearShadowLayer()
-
             paint.color = Color.WHITE
+
             canvas.drawCircle(
-                point.x,
-                point.y,
-                dp(2.5f).toFloat(),
-                paint
+                point.x, point.y, dp(3).toFloat(), paint
             )
         }
     }
@@ -2742,9 +2728,8 @@ private inner class ParametricGraphView(
                 (event.x - left) / (right - left)
             ).coerceIn(0f, 1f)
 
-            selectedBand = (
-                fraction * (frequencies.size - 1)
-            ).toInt().coerceIn(0, frequencies.size - 1)
+            selectedBand = (fraction * 9).toInt()
+                .coerceIn(0, 9)
 
             onBandSelected(selectedBand)
             invalidate()
