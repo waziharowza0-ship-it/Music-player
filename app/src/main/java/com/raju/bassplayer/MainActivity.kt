@@ -794,58 +794,141 @@ addLibraryCard(
     )
 }
     private fun showArtistAlbumBrowser() {
-    val artists = Engine.tracks
-        .map { it.artist }
-        .distinct()
-        .sorted()
+    val allTracks = Engine.tracks
 
-    if (artists.isEmpty()) {
+    if (allTracks.isEmpty()) {
         Toast.makeText(this, "No music found", Toast.LENGTH_SHORT).show()
         return
     }
 
-    AlertDialog.Builder(this)
-        .setTitle("SELECT ARTIST")
-        .setItems(artists.toTypedArray()) { _, artistIndex ->
-            val artist = artists[artistIndex]
+    val artists = allTracks
+        .map { it.artist }
+        .distinct()
+        .sorted()
 
-            val artistTracks = Engine.tracks.filter {
+    val searchBox = EditText(this).apply {
+        hint = "শিল্পীর নাম লিখুন..."
+        setSingleLine(true)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+    }
+
+    val artistList = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+    }
+
+    val artistScroll = ScrollView(this).apply {
+        addView(artistList)
+    }
+
+    val dialogView = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        addView(searchBox)
+        addView(
+            artistScroll,
+            LinearLayout.LayoutParams(
+                MATCH,
+                dp(360)
+            )
+        )
+    }
+
+    val dialog = AlertDialog.Builder(this)
+        .setTitle("🎤 ARTISTS")
+        .setView(dialogView)
+        .setNegativeButton("CLOSE", null)
+        .create()
+
+    fun showAlbums(artist: String) {
+        val artistTracks = allTracks.filter {
+            it.artist == artist
+        }
+
+        val albums = artistTracks
+            .groupBy { it.album }
+            .toList()
+            .sortedBy { it.first.lowercase() }
+
+        val albumNames = albums.map {
+            "💿  ${it.first}  (${it.second.size} songs)"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle(artist)
+            .setItems(albumNames) { _, albumIndex ->
+                val albumTracks = albums[albumIndex].second
+
+                AlertDialog.Builder(this)
+                    .setTitle(albums[albumIndex].first)
+                    .setItems(
+                        albumTracks.map {
+                            "♫  ${it.title}"
+                        }.toTypedArray()
+                    ) { _, songIndex ->
+                        Engine.playContext(albumTracks, songIndex)
+                        rememberScreen()
+                        openNowPlaying()
+                    }
+                    .setNegativeButton("CLOSE", null)
+                    .show()
+            }
+            .setNegativeButton("BACK", null)
+            .show()
+    }
+
+    fun updateArtists(query: String) {
+        artistList.removeAllViews()
+
+        val filtered = artists.filter {
+            it.contains(query, ignoreCase = true)
+        }
+
+        if (filtered.isEmpty()) {
+            artistList.addView(
+                label("কোনো শিল্পী পাওয়া যায়নি", 14f, skin.sub),
+                lp(MATCH, WRAP, 8, 12)
+            )
+            return
+        }
+
+        filtered.forEach { artist ->
+            val count = allTracks.count {
                 it.artist == artist
             }
 
-            val albums = artistTracks
-                .map { it.album }
-                .distinct()
-                .sorted()
-
-            AlertDialog.Builder(this)
-                .setTitle(artist)
-                .setItems(albums.toTypedArray()) { _, albumIndex ->
-                    val album = albums[albumIndex]
-
-                    val albumTracks = artistTracks.filter {
-                        it.album == album
-                    }
-
-                    val songs = albumTracks.map {
-                        "${it.title} — ${it.artist}"
-                    }.toTypedArray()
-
-                    AlertDialog.Builder(this)
-                        .setTitle(album)
-                        .setItems(songs) { _, songIndex ->
-                            Engine.playContext(albumTracks, songIndex)
-                            rememberScreen()
-                            openNowPlaying()
-                        }
-                        .setNegativeButton("CLOSE", null)
-                        .show()
-                }
-                .setNegativeButton("CLOSE", null)
-                .show()
+            artistList.addView(
+                button("🎤  $artist   ($count songs)") {
+                    showAlbums(artist)
+                },
+                lp(MATCH, WRAP, 0, 6)
+            )
         }
-        .setNegativeButton("CLOSE", null)
-        .show()
+    }
+
+    updateArtists("")
+
+    searchBox.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int,
+                count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int,
+                before: Int, count: Int
+            ) {
+                updateArtists(s?.toString().orEmpty())
+            }
+
+            override fun afterTextChanged(
+                s: android.text.Editable?
+            ) {}
+        }
+    )
+
+    dialog.show()
 }
 private fun showPlaylists() {
     showingLibrary = true
