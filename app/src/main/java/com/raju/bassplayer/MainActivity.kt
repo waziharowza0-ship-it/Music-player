@@ -2289,7 +2289,8 @@ private fun showSongMenu(track: Track) {
         "Artist",
         "Folder",
         "Add / Remove Favorite",
-        "Add to Playlist"
+        "Add to Playlist",
+        "Genre"
     )
 
     AlertDialog.Builder(this)
