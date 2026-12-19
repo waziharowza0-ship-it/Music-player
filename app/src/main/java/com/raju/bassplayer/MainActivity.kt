@@ -161,7 +161,46 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
             refresh()
         }
     }
+private var pendingLrcTrack: Track? = null
 
+private val lrcPickerLauncher =
+    registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+
+                val lyrics = contentResolver
+                    .openInputStream(uri)
+                    ?.bufferedReader()
+                    ?.use { it.readText() }
+
+                val track = pendingLrcTrack
+
+                if (track != null && !lyrics.isNullOrBlank()) {
+                    prefs.edit()
+                        .putString("lyrics_${track.uri}", lyrics)
+                        .apply()
+
+                    Toast.makeText(
+                        this,
+                        "LRC lyrics saved",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Could not read LRC file",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
 
