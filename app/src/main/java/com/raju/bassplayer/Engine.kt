@@ -597,7 +597,60 @@ fun playQueueItem(index: Int) {
     errors = 0
     load()
 }
+private fun showArtistAlbumBrowser() {
+    val artists = Engine.tracks
+        .map { it.artist }
+        .distinct()
+        .sorted()
 
+    if (artists.isEmpty()) {
+        Toast.makeText(this, "No music found", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("SELECT ARTIST")
+        .setItems(artists.toTypedArray()) { _, artistIndex ->
+            val artist = artists[artistIndex]
+
+            val artistTracks = Engine.tracks.filter {
+                it.artist == artist
+            }
+
+            val albums = artistTracks
+                .map { it.album }
+                .distinct()
+                .sorted()
+
+            AlertDialog.Builder(this)
+                .setTitle(artist)
+                .setItems(albums.toTypedArray()) { _, albumIndex ->
+                    val album = albums[albumIndex]
+
+                    val albumTracks = artistTracks.filter {
+                        it.album == album
+                    }
+
+                    val songs = albumTracks.map {
+                        "${it.title} — ${it.artist}"
+                    }.toTypedArray()
+
+                    AlertDialog.Builder(this)
+                        .setTitle(album)
+                        .setItems(songs) { _, songIndex ->
+                            Engine.playContext(albumTracks, songIndex)
+                            rememberScreen()
+                            openNowPlaying()
+                        }
+                        .setNegativeButton("CLOSE", null)
+                        .show()
+                }
+                .setNegativeButton("CLOSE", null)
+                .show()
+        }
+        .setNegativeButton("CLOSE", null)
+        .show()
+}
     fun duration(): Int = try {
         if (!::player.isInitialized || player.duration < 0) 0
         else player.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
