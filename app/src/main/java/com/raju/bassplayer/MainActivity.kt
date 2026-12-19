@@ -2916,9 +2916,13 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
 
 for (i in 0 until Engine.eqBands()) {
 
-    val card = LinearLayout(this).apply {
+        val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(skin.card, 12)
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(15, 18, 38))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), neonPurple)
+        }
         setPadding(dp(12), dp(9), dp(12), dp(9))
     }
 
