@@ -2816,7 +2816,7 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
             setPadding(dp(8), dp(3), dp(5), dp(3))
         }
 
-        row.addView(
+                row.addView(
             button(name) {
                 if (custom) {
                     val loaded = Engine.loadEqPreset(cleanName)
@@ -2830,6 +2830,13 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
                     Engine.usePreset(index)
                 }
                 showTab(3)
+            }.apply {
+                setTextColor(neonBlue)
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(15, 18, 38))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), neonPurple)
+                }
             },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
