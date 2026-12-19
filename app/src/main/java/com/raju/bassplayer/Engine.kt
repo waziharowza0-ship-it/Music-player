@@ -586,6 +586,17 @@ fun setMonoAudio(enabled: Boolean) {
     // PLAYBACK
 
     fun currentTrack(): Track? = queue.getOrNull(pos)
+	fun queueTracks(): List<Track> = queue.toList()
+
+fun queuePosition(): Int = pos
+
+fun playQueueItem(index: Int) {
+    if (index !in queue.indices) return
+
+    pos = index
+    errors = 0
+    load()
+}
 
     fun duration(): Int = try {
         if (!::player.isInitialized || player.duration < 0) 0
