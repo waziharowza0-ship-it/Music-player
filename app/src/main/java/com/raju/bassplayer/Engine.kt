@@ -973,7 +973,24 @@ fun playQueueItem(index: Int) {
                         val folder = path.substringBeforeLast('/', "")
                             .substringAfterLast('/')
                             .ifEmpty { "Music" }
-val genre = "Unknown Genre"
+val genre = try {
+    val retriever = MediaMetadataRetriever()
+
+    try {
+        retriever.setDataSource(app, uri)
+
+        retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_GENRE
+        )?.takeIf { it.isNotBlank() }
+            ?: "Unknown Genre"
+
+    } finally {
+        retriever.release()
+    }
+
+} catch (_: Exception) {
+    "Unknown Genre"
+}
                         list.add(
     Track(
         uri,
