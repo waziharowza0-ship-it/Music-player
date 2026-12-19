@@ -2929,7 +2929,7 @@ for (i in 0 until Engine.eqBands()) {
     val title = label(
         "${Engine.eqHz(i)} Hz  •  Q ${"%.1f".format(Engine.eqQ(i))}",
         13f,
-        skin.text,
+        neonBlue,
         true
     )
 
