@@ -2382,6 +2382,7 @@ private fun showSongMenu(track: Track) {
                             }
                             .show()
                     }
+                                    }
                                     6 -> {
                     AlertDialog.Builder(this)
                         .setTitle("GENRE")
