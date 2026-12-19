@@ -2484,6 +2484,147 @@ private fun showSongMenu(track: Track) {
 
     return scroll(col)
 }
+    private inner class RotaryKnob(
+    private val knobTitle: String,
+    private val minValue: Float,
+    private val maxValue: Float,
+    initialValue: Float,
+    private val formatValue: (Float) -> String,
+    private val onChanged: (Float) -> Unit
+) : View(this@MainActivity) {
+
+    private val paint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG
+    )
+
+    private var currentValue = initialValue.coerceIn(
+        minValue, maxValue
+    )
+
+    private val blue = Color.rgb(0, 190, 255)
+    private val purple = Color.rgb(190, 40, 255)
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+
+        val cx = width / 2f
+        val cy = height * 0.43f
+        val radius = dp(43).toFloat()
+
+        val rect = android.graphics.RectF(
+            cx - radius,
+            cy - radius,
+            cx + radius,
+            cy + radius
+        )
+
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = dp(8).toFloat()
+        paint.strokeCap = android.graphics.Paint.Cap.ROUND
+        paint.color = Color.rgb(40, 45, 70)
+
+        canvas.drawArc(rect, 135f, 270f, false, paint)
+
+        val fraction =
+            (currentValue - minValue) / (maxValue - minValue)
+
+        paint.color = blue
+        paint.setShadowLayer(dp(9).toFloat(), 0f, 0f, blue)
+
+        canvas.drawArc(
+            rect, 135f, 270f * fraction,
+            false, paint
+        )
+
+        paint.clearShadowLayer()
+
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.color = Color.rgb(19, 24, 48)
+        canvas.drawCircle(cx, cy, dp(34).toFloat(), paint)
+
+        paint.color = purple
+        paint.setShadowLayer(dp(8).toFloat(), 0f, 0f, purple)
+
+        val angle = Math.toRadians(
+            (135f + 270f * fraction).toDouble()
+        )
+
+        val pointerX = cx + kotlin.math.cos(angle).toFloat() * dp(27)
+        val pointerY = cy + kotlin.math.sin(angle).toFloat() * dp(27)
+
+        canvas.drawCircle(
+            pointerX, pointerY, dp(5).toFloat(), paint
+        )
+
+        paint.clearShadowLayer()
+
+        paint.textAlign = android.graphics.Paint.Align.CENTER
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.color = skin.text
+        paint.textSize = dp(12).toFloat()
+
+        canvas.drawText(
+            knobTitle,
+            cx,
+            height - dp(27).toFloat(),
+            paint
+        )
+
+        paint.color = blue
+        paint.textSize = dp(14).toFloat()
+
+        canvas.drawText(
+            formatValue(currentValue),
+            cx,
+            cy + dp(5).toFloat(),
+            paint
+        )
+    }
+
+    override fun onTouchEvent(
+        event: android.view.MotionEvent
+    ): Boolean {
+        if (
+            event.action == android.view.MotionEvent.ACTION_DOWN ||
+            event.action == android.view.MotionEvent.ACTION_MOVE
+        ) {
+            val cx = width / 2f
+            val cy = height * 0.43f
+
+            var angle = Math.toDegrees(
+                kotlin.math.atan2(
+                    (event.y - cy).toDouble(),
+                    (event.x - cx).toDouble()
+                )
+            ).toFloat()
+
+            if (angle < -135f) angle += 360f
+
+            val fraction = (
+                (angle - 135f) / 270f
+            ).coerceIn(0f, 1f)
+
+            currentValue =
+                minValue + fraction * (maxValue - minValue)
+
+            onChanged(currentValue)
+            invalidate()
+            return true
+        }
+
+        if (event.action == android.view.MotionEvent.ACTION_UP) {
+            performClick()
+            return true
+        }
+
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
 private inner class VerticalEqSlider(
     private val band: Int,
     private val minValue: Int,
