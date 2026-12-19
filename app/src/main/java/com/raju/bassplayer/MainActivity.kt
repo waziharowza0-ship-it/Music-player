@@ -2968,30 +2968,32 @@ private fun showLyrics(track: Track) {
                 return@runOnUiThread
             }
 
-            val lyricsText = TextView(this).apply {
-    text = result.lyrics
-    textSize = 17f
-    setTextColor(skin.text)
-    setPadding(dp(18), dp(16), dp(18), dp(16))
-    setLineSpacing(dp(6).toFloat(), 1f)
-    textIsSelectable = true
-}
+                        val lyricsText = TextView(this).apply {
+                text = result.lyrics
+                textSize = 17f
+                setTextColor(skin.text)
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                setLineSpacing(dp(6).toFloat(), 1f)
+                isTextSelectable = true
+            }
 
-val scrollView = ScrollView(this).apply {
-    addView(lyricsText)
-    isFillViewport = true
-}
+            val scrollView = ScrollView(this).apply {
+                addView(lyricsText)
+                isFillViewport = true
+            }
 
-dialog.setView(scrollView)
-dialog.setTitle(
-    if (result.synced) "♪ SYNCED LYRICS"
-    else "♪ LYRICS"
-)
+            dialog.setView(scrollView)
+            dialog.setTitle(
+                if (result.synced) "♪ SYNCED LYRICS"
+                else "♪ LYRICS"
+            )
 
-dialog.window?.setLayout(
-    (resources.displayMetrics.widthPixels * 0.90f).toInt(),
-    (resources.displayMetrics.heightPixels * 0.75f).toInt()
-)
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.90f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.75f).toInt()
+            )
+        }
+    }
 }
 private fun showSleepTimer() {
     val input = EditText(this).apply {
