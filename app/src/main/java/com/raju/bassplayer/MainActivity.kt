@@ -2936,7 +2936,7 @@ for (i in 0 until Engine.eqBands()) {
     card.addView(title, lp(MATCH, WRAP))
 
     card.addView(
-        label("FREQUENCY", 10f, skin.sub, true),
+        label("FREQUENCY", 10f, neonPurple, true),
         lp(MATCH, WRAP, 0, 5)
     )
 
@@ -2968,7 +2968,7 @@ for (i in 0 until Engine.eqBands()) {
     card.addView(frequencyBar, lp(MATCH, WRAP))
 
     card.addView(
-        label("Q FACTOR", 10f, skin.sub, true),
+        label("Q FACTOR", 10f, neonPurple, true),
         lp(MATCH, WRAP, 0, 5)
     )
 
