@@ -2249,10 +2249,9 @@ private fun songRow(
     )
 
     row.addView(
-    control("ⓘ", 18f) {
-        showSongMenu(track)
-    }
-)
+    control("⋮", 24f) {
+    showSongMenu(track)
+}
 
 val favoriteButton = control(
     if (Engine.isFav(track)) "♥" else "♡"
