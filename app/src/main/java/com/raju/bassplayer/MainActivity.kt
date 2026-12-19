@@ -2248,14 +2248,15 @@ private fun songRow(
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
 
-    row.addView(
-    control("⋮", 24f) {
-    showSongMenu(track)
-}
+        row.addView(
+        control("⋮", 24f) {
+            showSongMenu(track)
+        }
+    )
 
-val favoriteButton = control(
-    if (Engine.isFav(track)) "♥" else "♡"
-) {}
+    val favoriteButton = control(
+        if (Engine.isFav(track)) "♥" else "♡"
+    ) {}
 
 favoriteButton.setOnClickListener {
     Engine.toggleFav(track)
