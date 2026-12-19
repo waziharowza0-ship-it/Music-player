@@ -2974,7 +2974,7 @@ private fun showLyrics(track: Track) {
                 setTextColor(skin.text)
                 setPadding(dp(18), dp(16), dp(18), dp(16))
                 setLineSpacing(dp(6).toFloat(), 1f)
-                isTextSelectable = true
+                setTextIsSelectable(true)
             }
 
             val scrollView = ScrollView(this).apply {
