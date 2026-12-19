@@ -2760,8 +2760,22 @@ val monoSwitch = Switch(this).apply {
 col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
     section("10-BAND EQUALIZER", "Fine tune your music sound")
 
-    col.addView(
-        button
+        col.addView(
+        button(
+            if (Engine.isEqEnabled())
+                "●  EQUALIZER ENABLED"
+            else "○  EQUALIZER DISABLED"
+        ) {
+            Engine.toggleEq()
+            showTab(3)
+        }.apply {
+            setTextColor(neonBlue)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 18, 38))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonBlue)
+            }
+        },
         lp(MATCH, dp(46), 0, 8)
     )
 
