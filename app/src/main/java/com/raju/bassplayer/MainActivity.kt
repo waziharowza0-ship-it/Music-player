@@ -2504,13 +2504,13 @@ val neonPurple = Color.rgb(190, 40, 255)
         }
 
         card.addView(
-            label(title, 17f, skin.text, true),
+            label(title, 17f, neonBlue, true),
             lp(MATCH, WRAP)
         )
 
         if (subtitle.isNotBlank()) {
             card.addView(
-                label(subtitle, 11f, skin.sub),
+                label(subtitle, 11f, neonPurple),
                 lp(MATCH, WRAP, 0, 3)
             )
         }
@@ -2519,12 +2519,12 @@ val neonPurple = Color.rgb(190, 40, 255)
     }
 
     col.addView(
-        label("AUDIO CONTROL CENTER", 12f, skin.sub, true),
+        label("AUDIO CONTROL CENTER", 12f, neonPurple, true),
         lp(MATCH, WRAP, 2, 4)
     )
 
     col.addView(
-        label("Sound & Equalizer", 25f, skin.text, true),
+        label("Sound & Equalizer", 25f, neonBlue, true),
         lp(MATCH, WRAP, 2, 14)
     )
 
