@@ -2296,43 +2296,52 @@ private fun showSongMenu(track: Track) {
     AlertDialog.Builder(this)
         .setTitle(track.title)
         .setItems(options) { _, which ->
+
             when (which) {
+
                 0 -> {
-    val totalSeconds = track.duration / 1000
-    val durationText = String.format(
-        "%02d:%02d",
-        totalSeconds / 60,
-        totalSeconds % 60
-    )
+                    val totalSeconds = track.duration / 1000
 
-    val sizeMb = track.fileSize / (1024.0 * 1024.0)
-    val bitrate = if (track.duration > 0) {
-        (track.fileSize * 8 / track.duration).toInt()
-    } else 0
+                    val durationText = String.format(
+                        "%02d:%02d",
+                        totalSeconds / 60,
+                        totalSeconds % 60
+                    )
 
-    AlertDialog.Builder(this)
-        .setTitle("Song Information")
-        .setMessage(
-            "Title: ${track.title}\n" +
-            "Artist: ${track.artist}\n" +
-            "Album: ${track.album}\n" +
-            "Duration: $durationText\n" +
-            "Genre: ${track.genre}\n" +
-            "File Size: %.2f MB\n".format(sizeMb) +
-            "Average Bitrate: $bitrate kbps\n" +
-            "Folder: ${track.folder}"
-        )
-        .setPositiveButton("OK", null)
-        .show()
-}
+                    val sizeMb =
+                        track.fileSize / (1024.0 * 1024.0)
+
+                    val bitrate = if (track.duration > 0) {
+                        (track.fileSize * 8 / track.duration).toInt()
+                    } else {
+                        0
+                    }
+
+                    AlertDialog.Builder(this)
+                        .setTitle("Song Information")
+                        .setMessage(
+                            "Title: ${track.title}\n" +
+                            "Artist: ${track.artist}\n" +
+                            "Album: ${track.album}\n" +
+                            "Duration: $durationText\n" +
+                            "Genre: ${track.genre}\n" +
+                            "File Size: %.2f MB\n".format(sizeMb) +
+                            "Average Bitrate: $bitrate kbps\n" +
+                            "Folder: ${track.folder}"
+                        )
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
 
                 1 -> {
                     val image = artwork(track)
+
                     if (image != null) {
                         val iv = ImageView(this).apply {
                             setImageBitmap(image)
                             adjustViewBounds = true
                         }
+
                         AlertDialog.Builder(this)
                             .setTitle("Album Art")
                             .setView(iv)
@@ -2340,19 +2349,28 @@ private fun showSongMenu(track: Track) {
                             .show()
                     } else {
                         Toast.makeText(
-                            this, "No album art found",
+                            this,
+                            "No album art found",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                 }
 
-                2 -> Toast.makeText(
-                    this, track.artist, Toast.LENGTH_SHORT
-                ).show()
+                2 -> {
+                    Toast.makeText(
+                        this,
+                        track.artist,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
 
-                3 -> Toast.makeText(
-                    this, track.folder, Toast.LENGTH_SHORT
-                ).show()
+                3 -> {
+                    Toast.makeText(
+                        this,
+                        track.folder,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
 
                 4 -> {
                     Engine.toggleFav(track)
@@ -2361,18 +2379,23 @@ private fun showSongMenu(track: Track) {
 
                 5 -> {
                     val names = Engine.customPlaylistNames()
+
                     if (names.isEmpty()) {
                         Toast.makeText(
-                            this, "Create a playlist first",
+                            this,
+                            "Create a playlist first",
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
                         AlertDialog.Builder(this)
                             .setTitle("ADD TO PLAYLIST")
                             .setItems(names.toTypedArray()) { _, index ->
+
                                 val added = Engine.addToPlaylist(
-                                    names[index], track
+                                    names[index],
+                                    track
                                 )
+
                                 Toast.makeText(
                                     this,
                                     if (added) "Added to playlist"
@@ -2382,14 +2405,14 @@ private fun showSongMenu(track: Track) {
                             }
                             .show()
                     }
-                                    }
-                                    6 -> {
+                }
+
+                6 -> {
                     AlertDialog.Builder(this)
                         .setTitle("GENRE")
                         .setMessage(track.genre)
                         .setPositiveButton("OK", null)
                         .show()
-                }
                 }
             }
         }
