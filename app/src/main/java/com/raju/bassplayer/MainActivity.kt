@@ -3431,7 +3431,7 @@ private fun nowPlayingView(track: Track): View {
         lp(MATCH, dp(48), 3, 6)
     )
 
-    actions.addView(
+        actions.addView(
         button("♫  VIEW LYRICS") {
             if (prefs.getBoolean("lyrics_enabled", true)) {
                 showLyrics(track)
@@ -3441,6 +3441,13 @@ private fun nowPlayingView(track: Track): View {
                     "Lyrics is OFF",
                     Toast.LENGTH_SHORT
                 ).show()
+            }
+        }.apply {
+            setTextColor(neonPurple)
+            background = GradientDrawable().apply {
+                setColor(panel)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonPurple)
             }
         },
         lp(MATCH, dp(48), 3, 6)
