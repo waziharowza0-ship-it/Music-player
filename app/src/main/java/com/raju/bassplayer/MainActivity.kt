@@ -3190,6 +3190,32 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
         eqScroll,
         lp(MATCH, dp(260), 0, 14)
     )
+    var selectedParametricBand = 0
+
+val parametricInfo = label(
+    "SELECTED BAND: 1  •  ${Engine.eqHz(0)} Hz",
+    13f,
+    neonBlue,
+    true
+)
+
+val parametricGraph = ParametricGraphView { band ->
+    selectedParametricBand = band
+    parametricInfo.text =
+        "SELECTED BAND: ${band + 1}  •  ${Engine.eqHz(band)} Hz"
+}
+
+parametricGraph.selectedBand = selectedParametricBand
+
+col.addView(
+    parametricGraph,
+    lp(MATCH, dp(190), 0, 8)
+)
+
+col.addView(
+    parametricInfo,
+    lp(MATCH, WRAP, 0, 10)
+)
         section("PARAMETRIC EQ", "Customize frequency and Q factor for each band")
 
 for (i in 0 until Engine.eqBands()) {
