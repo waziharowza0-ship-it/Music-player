@@ -2620,6 +2620,140 @@ private inner class VerticalEqSlider(
         return true
     }
 }
+private inner class ParametricGraphView(
+    private val onBandSelected: (Int) -> Unit
+) : View(this@MainActivity) {
+
+    private val paint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG
+    )
+
+    private val frequencies = intArrayOf(
+        31, 62, 125, 250, 500,
+        1000, 2000, 4000, 8000, 16000
+    )
+
+    private val blue = Color.rgb(0, 190, 255)
+    private val purple = Color.rgb(190, 40, 255)
+
+    var selectedBand = 0
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+
+        val left = dp(25).toFloat()
+        val right = width - dp(12).toFloat()
+        val top = dp(12).toFloat()
+        val bottom = height - dp(24).toFloat()
+
+        val graphWidth = right - left
+        val graphHeight = bottom - top
+
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = dp(1).toFloat()
+        paint.color = Color.rgb(30, 45, 85)
+
+        for (i in 0..8) {
+            val x = left + graphWidth * i / 8f
+            canvas.drawLine(x, top, x, bottom, paint)
+        }
+
+        for (i in 0..4) {
+            val y = top + graphHeight * i / 4f
+            canvas.drawLine(left, y, right, y, paint)
+        }
+
+        val zeroY = top + graphHeight / 2f
+
+        paint.color = Color.rgb(100, 110, 145)
+        paint.strokeWidth = dp(1.5f).toFloat()
+        canvas.drawLine(left, zeroY, right, zeroY, paint)
+
+        val points = mutableListOf<android.graphics.PointF>()
+
+        for (i in frequencies.indices) {
+            val x = left + graphWidth *
+                (i / (frequencies.size - 1f))
+
+            val gain = Engine.eqLevel(i) / 1200f
+            val y = zeroY - gain * graphHeight * 0.42f
+
+            points.add(android.graphics.PointF(x, y))
+        }
+
+        val path = android.graphics.Path()
+
+        points.forEachIndexed { index, point ->
+            if (index == 0) {
+                path.moveTo(point.x, point.y)
+            } else {
+                path.lineTo(point.x, point.y)
+            }
+        }
+
+        paint.color = blue
+        paint.strokeWidth = dp(3).toFloat()
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.setShadowLayer(dp(8).toFloat(), 0f, 0f, blue)
+
+        canvas.drawPath(path, paint)
+        paint.clearShadowLayer()
+
+        points.forEachIndexed { index, point ->
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = if (index == selectedBand) purple else blue
+            paint.setShadowLayer(
+                dp(8).toFloat(),
+                0f,
+                0f,
+                paint.color
+            )
+
+            canvas.drawCircle(
+                point.x,
+                point.y,
+                dp(if (index == selectedBand) 7 else 5).toFloat(),
+                paint
+            )
+
+            paint.clearShadowLayer()
+
+            paint.color = Color.WHITE
+            canvas.drawCircle(
+                point.x,
+                point.y,
+                dp(2.5f).toFloat(),
+                paint
+            )
+        }
+    }
+
+    override fun onTouchEvent(
+        event: android.view.MotionEvent
+    ): Boolean {
+        if (
+            event.action == android.view.MotionEvent.ACTION_DOWN ||
+            event.action == android.view.MotionEvent.ACTION_MOVE
+        ) {
+            val left = dp(25).toFloat()
+            val right = width - dp(12).toFloat()
+
+            val fraction = (
+                (event.x - left) / (right - left)
+            ).coerceIn(0f, 1f)
+
+            selectedBand = (
+                fraction * (frequencies.size - 1)
+            ).toInt().coerceIn(0, frequencies.size - 1)
+
+            onBandSelected(selectedBand)
+            invalidate()
+            return true
+        }
+
+        return true
+    }
+}
     private fun equalizerView(): View {
     val col = column()
     col.setBackgroundColor(Color.rgb(5, 7, 18))
