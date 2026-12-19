@@ -286,7 +286,23 @@ fun setAudioBalance(value: Float) {
     prefs.edit().putFloat("audioBalance", v).apply()
     notifyChanged()
 }
+fun masterVolume(): Float {
+    return try {
+        player.volume
+    } catch (_: Exception) {
+        1f
+    }
+}
 
+fun setMasterVolume(value: Float) {
+    val v = value.coerceIn(0f, 1f)
+    try {
+        player.volume = v
+        prefs.edit().putFloat("masterVolume", v).apply()
+        notifyChanged()
+    } catch (_: Exception) {
+    }
+}
 fun stereoWidth(): Float = audioLab.getStereoWidth()
 
 fun setStereoWidth(value: Float) {
