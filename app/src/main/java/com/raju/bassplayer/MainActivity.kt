@@ -3664,7 +3664,7 @@ private fun showSleepTimer() {
 private fun showGaplessControls() {
     val enabled = Engine.isGaplessEnabled()
 
-    AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
         .setTitle("GAPLESS PLAYBACK")
         .setMessage(
             if (enabled)
@@ -3687,7 +3687,22 @@ private fun showGaplessControls() {
             ).show()
         }
         .setNegativeButton("CLOSE", null)
-        .show()
+        .create()
+
+    dialog.setOnShowListener {
+        dialog.window?.setBackgroundDrawable(
+            GradientDrawable().apply {
+                setColor(Color.rgb(5, 7, 18))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(190, 40, 255))
+            }
+        )
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            ?.setTextColor(Color.rgb(0, 190, 255))
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            ?.setTextColor(Color.rgb(190, 40, 255))
+    }
+    dialog.show()
 }
 private fun showPlaybackControls() {
     val speeds = arrayOf(
