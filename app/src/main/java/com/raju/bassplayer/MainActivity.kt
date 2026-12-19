@@ -782,6 +782,13 @@ addLibraryCard(
     showArtistAlbumBrowser()
 }
     addLibraryCard(
+        "▣  ALBUM ART GALLERY",
+        "কভার ছবি দিয়ে অ্যালবাম দেখুন"
+    ) {
+        rememberScreen()
+        showAlbumArtGallery()
+    }
+    addLibraryCard(
         "＋  SCAN MUSIC",
         "নতুন গান খুঁজে যোগ করুন"
     ) {
@@ -929,6 +936,148 @@ addLibraryCard(
     )
 
     dialog.show()
+}
+    private fun showAlbumArtGallery() {
+    showingLibrary = true
+    showingNowPlaying = false
+    content.removeAllViews()
+
+    val albums = Engine.tracks
+        .groupBy { Pair(it.artist, it.album) }
+        .toList()
+        .sortedBy { it.first.second.lowercase() }
+
+    val col = column()
+
+    col.addView(
+        label("▣ ALBUM ART GALLERY", 22f, skin.text, true),
+        lp(MATCH, WRAP, 0, 6)
+    )
+
+    col.addView(
+        label("${albums.size} ALBUMS", 12f, skin.sub),
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    if (albums.isEmpty()) {
+        col.addView(
+            label("কোনো অ্যালবাম পাওয়া যায়নি", 15f, skin.sub),
+            lp(MATCH, WRAP, 0, 12)
+        )
+    }
+
+    var albumRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    albums.forEachIndexed { index, item ->
+        val albumTracks = item.second
+        val albumName = item.first.second
+        val artistName = item.first.first
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(skin.card, 16)
+            setPadding(dp(8), dp(8), dp(8), dp(10))
+            isClickable = true
+            isFocusable = true
+        }
+
+        val cover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(skin.bg, 12)
+            setImageResource(android.R.drawable.ic_menu_gallery)
+        }
+
+        card.addView(
+            cover,
+            LinearLayout.LayoutParams(MATCH, dp(112))
+        )
+
+        albumTracks.firstOrNull()?.let { track ->
+            loadArtwork(track, cover) { bitmap ->
+                if (bitmap != null) {
+                    cover.setImageBitmap(bitmap)
+                }
+            }
+        }
+
+        card.addView(
+            label(albumName, 13f, skin.text, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 2
+            },
+            lp(MATCH, WRAP, 0, 8)
+        )
+
+        card.addView(
+            label(artistName, 11f, skin.sub).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+            },
+            lp(MATCH, WRAP)
+        )
+
+        card.addView(
+            label("${albumTracks.size} songs", 10f, skin.accent),
+            lp(MATCH, WRAP, 0, 4)
+        )
+
+        card.setOnClickListener {
+            val songs = albumTracks.map {
+                "♫  ${it.title}"
+            }.toTypedArray()
+
+            AlertDialog.Builder(this)
+                .setTitle(albumName)
+                .setItems(songs) { _, songIndex ->
+                    Engine.playContext(albumTracks, songIndex)
+                    rememberScreen()
+                    openNowPlaying()
+                }
+                .setNegativeButton("CLOSE", null)
+                .show()
+        }
+
+        albumRow.addView(
+            card,
+            LinearLayout.LayoutParams(
+                0,
+                WRAP,
+                1f
+            ).apply {
+                setMargins(dp(4), dp(4), dp(4), dp(8))
+            }
+        )
+
+        if (index % 2 == 1) {
+            col.addView(albumRow, lp(MATCH, WRAP))
+            albumRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+        }
+    }
+
+    if (albums.size % 2 != 0) {
+        albumRow.addView(
+            View(this),
+            LinearLayout.LayoutParams(0, 1, 1f)
+        )
+        col.addView(albumRow, lp(MATCH, WRAP))
+    }
+
+    col.addView(
+        button("← BACK TO LIBRARY") {
+            showLibrary()
+        },
+        lp(MATCH, WRAP, 12, 8)
+    )
+
+    content.addView(
+        scroll(col),
+        FrameLayout.LayoutParams(MATCH, MATCH)
+    )
 }
 private fun showPlaylists() {
     showingLibrary = true
