@@ -2995,58 +2995,82 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
         col.addView(row, lp(MATCH, WRAP, 0, 4))
     }
 
-    section("FREQUENCY CONTROL", "Adjust each frequency band")
+        section("10-BAND NEON EQUALIZER", "Drag each glowing control to adjust sound")
 
     val range = Engine.eqRange()
 
-    for (i in 0 until Engine.eqBands()) {
-                val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(15, 18, 38))
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), neonPurple)
-            }
-            setPadding(dp(9), dp(5), dp(9), dp(5))
-        }
+    val frequencies = listOf(
+        "31", "62", "125", "250", "500",
+        "1K", "2K", "4K", "8K", "16K"
+    )
 
-        row.addView(
-            label("${Engine.eqHz(i)} Hz", 12f, skin.text, true),
-            LinearLayout.LayoutParams(dp(65), WRAP)
-        )
-
-        val seek = SeekBar(this).apply {
-            max = range[1] - range[0]
-            progress = (Engine.eqLevel(i) - range[0])
-                .coerceIn(0, max)
-        }
-
-        seek.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    if (fromUser) {
-                        Engine.setEqBand(i, progress + range[0])
-                    }
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            }
-        )
-
-        row.addView(
-            seek,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-
-        col.addView(row, lp(MATCH, WRAP, 0, 4))
+    val eqScroll = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        background = rounded(Color.rgb(8, 10, 25), 16)
+        setPadding(dp(5), dp(12), dp(5), dp(8))
     }
 
+    val eqRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    for (i in 0 until Engine.eqBands()) {
+        val bandColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(2), 0, dp(2), 0)
+        }
+
+        bandColumn.addView(
+            label(
+                "%.1f".format(Engine.eqLevel(i) / 100f),
+                10f,
+                neonBlue,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
+            },
+            lp(dp(38), WRAP, 0, 4)
+        )
+
+        val slider = VerticalEqSlider(
+            i,
+            range[0],
+            range[1]
+        ) { value ->
+            Engine.setEqBand(i, value)
+        }
+
+        bandColumn.addView(
+            slider,
+            lp(dp(38), dp(205))
+        )
+
+        bandColumn.addView(
+            label(
+                frequencies.getOrElse(i) { "${Engine.eqHz(i)}" },
+                10f,
+                skin.text,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
+            },
+            lp(dp(38), WRAP, 5, 0)
+        )
+
+        eqRow.addView(
+            bandColumn,
+            lp(dp(42), WRAP)
+        )
+    }
+
+    eqScroll.addView(eqRow)
+
+    col.addView(
+        eqScroll,
+        lp(MATCH, dp(260), 0, 14)
+    )
         section("PARAMETRIC EQ", "Customize frequency and Q factor for each band")
 
 for (i in 0 until Engine.eqBands()) {
