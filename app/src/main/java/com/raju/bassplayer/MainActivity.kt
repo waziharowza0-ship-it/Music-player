@@ -24,6 +24,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
+import android.provider.MediaStore
+import androidx.activity.result.IntentSenderRequest
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -145,6 +147,20 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
         registerForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
         ) { scan() }
+        private val deleteSongLauncher =
+    registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            Toast.makeText(
+                this,
+                "Song deleted successfully",
+                Toast.LENGTH_SHORT
+            ).show()
+            scan()
+            refresh()
+        }
+    }
 
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
@@ -2290,7 +2306,9 @@ private fun showSongMenu(track: Track) {
         "Folder",
         "Add / Remove Favorite",
         "Add to Playlist",
-        "Genre"
+        "Genre",
+        "Lyrics",
+        "Delete Song"
     )
 
     AlertDialog.Builder(this)
@@ -2301,7 +2319,6 @@ private fun showSongMenu(track: Track) {
 
                 0 -> {
                     val totalSeconds = track.duration / 1000
-
                     val durationText = String.format(
                         "%02d:%02d",
                         totalSeconds / 60,
@@ -2390,7 +2407,6 @@ private fun showSongMenu(track: Track) {
                         AlertDialog.Builder(this)
                             .setTitle("ADD TO PLAYLIST")
                             .setItems(names.toTypedArray()) { _, index ->
-
                                 val added = Engine.addToPlaylist(
                                     names[index],
                                     track
@@ -2414,11 +2430,104 @@ private fun showSongMenu(track: Track) {
                         .setPositiveButton("OK", null)
                         .show()
                 }
+
+                7 -> {
+                    showLyricsEditor(track)
+                }
+
+                8 -> {
+                    AlertDialog.Builder(this)
+                        .setTitle("DELETE SONG")
+                        .setMessage(
+                            "Are you sure you want to delete:\n\n${track.title}?"
+                        )
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton("DELETE") { _, _ ->
+                            deleteSong(track)
+                        }
+                        .show()
+                }
             }
         }
         .show()
 }
+private fun showLyricsEditor(track: Track) {
+    val key = "lyrics_${track.uri}"
 
+    val editor = EditText(this).apply {
+        setText(prefs.getString(key, "") ?: "")
+        hint = "Write or paste song lyrics here..."
+        minLines = 6
+        maxLines = 14
+        gravity = Gravity.TOP
+        inputType =
+            InputType.TYPE_CLASS_TEXT or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+    }
+
+    AlertDialog.Builder(this)
+        .setTitle("LYRICS - ${track.title}")
+        .setView(editor)
+        .setNegativeButton("CLOSE", null)
+        .setPositiveButton("SAVE") { _, _ ->
+            prefs.edit()
+                .putString(key, editor.text.toString())
+                .apply()
+
+            Toast.makeText(
+                this,
+                "Lyrics saved",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        .show()
+}
+
+private fun deleteSong(track: Track) {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val request = MediaStore.createDeleteRequest(
+                contentResolver,
+                listOf(track.uri)
+            )
+
+            deleteSongLauncher.launch(
+                IntentSenderRequest.Builder(
+                    request.intentSender
+                ).build()
+            )
+        } else {
+            val deleted = contentResolver.delete(
+                track.uri,
+                null,
+                null
+            )
+
+            if (deleted > 0) {
+                Toast.makeText(
+                    this,
+                    "Song deleted successfully",
+                    Toast.LENGTH_SHORT
+                ).show()
+                scan()
+                refresh()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Could not delete this song",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    } catch (e: Exception) {
+        Toast.makeText(
+            this,
+            "Delete failed: ${e.message}",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
     private fun favoritesView(): View {
     val col = column()
     val favorites = Engine.favTracks()
