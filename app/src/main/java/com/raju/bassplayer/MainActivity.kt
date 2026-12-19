@@ -2336,23 +2336,102 @@ private fun showSongMenu(track: Track) {
 }
 
     private fun favoritesView(): View {
-        val col = column()
-        val favorites = Engine.favTracks()
+    val col = column()
+    val favorites = Engine.favTracks()
 
-        col.addView(
-            label("Your Favorites", 20f, skin.text, true),
-            lp(MATCH, WRAP, 0, 12)
-        )
+    col.setPadding(dp(14), dp(12), dp(14), dp(20))
 
-        favorites.forEachIndexed { i, track ->
-            col.addView(
-                songRow(track, favorites, i),
+    col.addView(
+        label("♥ YOUR FAVORITES", 24f, skin.text, true),
+        lp(MATCH, WRAP, 0, 5)
+    )
+
+    col.addView(
+        label("${favorites.size} любим songs", 12f, skin.sub),
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    val search = EditText(this).apply {
+        hint = "⌕  Search favorite songs..."
+        textSize = 14f
+        setTextColor(skin.text)
+        setHintTextColor(skin.sub)
+        background = rounded(skin.card, 16)
+        setPadding(dp(15), dp(12), dp(15), dp(12))
+        setSingleLine(true)
+    }
+
+    col.addView(search, lp(MATCH, WRAP, 0, 12))
+
+    col.addView(
+        button("▶  PLAY ALL FAVORITES") {
+            if (favorites.isNotEmpty()) {
+                Engine.playContext(favorites, 0)
+                rememberScreen()
+                openNowPlaying()
+            }
+        },
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    val songList = column()
+
+    fun updateFavorites(query: String) {
+        songList.removeAllViews()
+
+        val filtered = favorites.filter {
+            it.title.contains(query, ignoreCase = true) ||
+            it.artist.contains(query, ignoreCase = true) ||
+            it.album.contains(query, ignoreCase = true)
+        }
+
+        if (filtered.isEmpty()) {
+            songList.addView(
+                label(
+                    if (query.isBlank()) "No favorite songs yet"
+                    else "No matching songs found",
+                    14f,
+                    skin.sub
+                ),
+                lp(MATCH, WRAP, 0, 16)
+            )
+            return
+        }
+
+        filtered.forEachIndexed { index, track ->
+            songList.addView(
+                songRow(track, filtered, index),
                 lp(MATCH, WRAP, 0, 8)
             )
         }
-
-        return scroll(col)
     }
+
+    updateFavorites("")
+
+    search.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int,
+                count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int,
+                before: Int, count: Int
+            ) {
+                updateFavorites(s?.toString().orEmpty())
+            }
+
+            override fun afterTextChanged(
+                s: android.text.Editable?
+            ) {}
+        }
+    )
+
+    col.addView(songList, lp(MATCH, WRAP))
+
+    return scroll(col)
+}
 
     private fun equalizerView(): View {
     val col = column()
