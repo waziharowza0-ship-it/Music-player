@@ -2581,7 +2581,7 @@ val neonPurple = Color.rgb(190, 40, 255)
 
     section("3D VIRTUALIZER", "Wider stereo sound experience")
 
-    col.addView(
+        col.addView(
         button(
             if (Engine.isVirtualizerEnabled())
                 "●  3D VIRTUALIZER ON"
@@ -2589,6 +2589,13 @@ val neonPurple = Color.rgb(190, 40, 255)
         ) {
             Engine.toggleVirtualizer()
             showTab(3)
+        }.apply {
+            setTextColor(neonBlue)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 18, 38))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonBlue)
+            }
         },
         lp(MATCH, dp(46), 0, 4)
     )
