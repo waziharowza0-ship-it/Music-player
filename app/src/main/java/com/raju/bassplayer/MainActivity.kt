@@ -2487,12 +2487,19 @@ private fun showSongMenu(track: Track) {
 
     private fun equalizerView(): View {
     val col = column()
+    col.setBackgroundColor(Color.rgb(5, 7, 18))
+val neonBlue = Color.rgb(0, 190, 255)
+val neonPurple = Color.rgb(190, 40, 255)
     col.setPadding(dp(14), dp(12), dp(14), dp(20))
 
     fun section(title: String, subtitle: String = "") {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(skin.card, 16)
+            background = GradientDrawable().apply {
+    setColor(Color.rgb(15, 18, 38))
+    cornerRadius = dp(16).toFloat()
+    setStroke(dp(1), neonPurple)
+}
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
 
