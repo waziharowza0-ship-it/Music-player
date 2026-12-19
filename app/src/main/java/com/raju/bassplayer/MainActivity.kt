@@ -2865,10 +2865,14 @@ col.addView(monoSwitch, lp(MATCH, WRAP, 0, 14))
     val range = Engine.eqRange()
 
     for (i in 0 until Engine.eqBands()) {
-        val row = LinearLayout(this).apply {
+                val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(skin.card, 10)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 18, 38))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), neonPurple)
+            }
             setPadding(dp(9), dp(5), dp(9), dp(5))
         }
 
