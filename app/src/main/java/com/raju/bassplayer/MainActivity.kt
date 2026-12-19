@@ -1339,69 +1339,120 @@ row.addView(
         FrameLayout.LayoutParams(MATCH, MATCH)
     )
 }
+
 private fun showRecentlyPlayed() {
     showingLibrary = true
     showingNowPlaying = false
     content.removeAllViews()
 
     val col = column()
+    val songs = Engine.recentlyPlayedTracks()
+
+    col.setPadding(dp(14), dp(12), dp(14), dp(20))
 
     col.addView(
-        label("RECENTLY PLAYED", 22f, skin.text, true),
+        label("◷ RECENTLY PLAYED", 24f, skin.text, true),
+        lp(MATCH, WRAP, 0, 5)
+    )
+
+    col.addView(
+        label("${songs.size} recently played songs", 12f, skin.sub),
         lp(MATCH, WRAP, 0, 14)
     )
 
-    val songs = Engine.recentlyPlayedTracks()
-    col.addView(
-    button("🗑 CLEAR RECENTLY PLAYED") {
-        AlertDialog.Builder(this)
-            .setTitle("CLEAR HISTORY?")
-            .setMessage("Remove all recently played songs?")
-            .setNegativeButton("CANCEL", null)
-            .setPositiveButton("CLEAR") { _, _ ->
-                Engine.clearRecentlyPlayed()
-                showRecentlyPlayed()
-            }
-            .show()
-    },
-    lp(MATCH, WRAP, 0, 10)
-)
-
-    if (songs.isEmpty()) {
-        col.addView(
-            label("No recently played songs", 15f, skin.text),
-            lp(MATCH, WRAP, 0, 12)
-        )
+    val search = EditText(this).apply {
+        hint = "⌕  Search recent songs..."
+        textSize = 14f
+        setTextColor(skin.text)
+        setHintTextColor(skin.sub)
+        background = rounded(skin.card, 16)
+        setPadding(dp(15), dp(12), dp(15), dp(12))
+        setSingleLine(true)
     }
 
-    songs.forEachIndexed { index, track ->
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(skin.card)
-            setPadding(dp(10), dp(8), dp(8), dp(8))
-        }
+    col.addView(search, lp(MATCH, WRAP, 0, 12))
 
-        row.addView(
-            label(
-                "${track.title}\n${track.artist}",
-                14f,
-                skin.text,
-                true
-            ),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-
-        row.addView(
-            button("▶") {
-                Engine.playContext(songs, index)
+    col.addView(
+        button("▶  PLAY ALL RECENT") {
+            if (songs.isNotEmpty()) {
+                Engine.playContext(songs, 0)
                 rememberScreen()
                 openNowPlaying()
             }
-        )
+        },
+        lp(MATCH, WRAP, 0, 10)
+    )
 
-        col.addView(row, lp(MATCH, WRAP, 0, 8))
+    col.addView(
+        button("🗑  CLEAR PLAY HISTORY") {
+            AlertDialog.Builder(this)
+                .setTitle("CLEAR HISTORY?")
+                .setMessage("Remove all recently played songs?")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CLEAR") { _, _ ->
+                    Engine.clearRecentlyPlayed()
+                    showRecentlyPlayed()
+                }
+                .show()
+        },
+        lp(MATCH, WRAP, 0, 14)
+    )
+
+    val songList = column()
+
+    fun updateRecent(query: String) {
+        songList.removeAllViews()
+
+        val filtered = songs.filter {
+            it.title.contains(query, ignoreCase = true) ||
+            it.artist.contains(query, ignoreCase = true) ||
+            it.album.contains(query, ignoreCase = true)
+        }
+
+        if (filtered.isEmpty()) {
+            songList.addView(
+                label(
+                    if (query.isBlank()) "No recently played songs"
+                    else "No matching songs found",
+                    14f,
+                    skin.sub
+                ),
+                lp(MATCH, WRAP, 0, 16)
+            )
+            return
+        }
+
+        filtered.forEachIndexed { index, track ->
+            songList.addView(
+                songRow(track, filtered, index),
+                lp(MATCH, WRAP, 0, 8)
+            )
+        }
     }
+
+    updateRecent("")
+
+    search.addTextChangedListener(
+        object : android.text.TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int,
+                count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int,
+                before: Int, count: Int
+            ) {
+                updateRecent(s?.toString().orEmpty())
+            }
+
+            override fun afterTextChanged(
+                s: android.text.Editable?
+            ) {}
+        }
+    )
+
+    col.addView(songList, lp(MATCH, WRAP))
 
     col.addView(
         button("← BACK TO LIBRARY") {
@@ -1415,6 +1466,7 @@ private fun showRecentlyPlayed() {
         FrameLayout.LayoutParams(MATCH, MATCH)
     )
 }
+
     private fun showVisualization() {
         showingLibrary = false
         showingNowPlaying = false
