@@ -3574,20 +3574,22 @@ private fun showLyrics(track: Track) {
                 return@runOnUiThread
             }
 
-                        val lyricsText = TextView(this).apply {
+            
+            val lyricsText = TextView(this).apply {
                 text = result.lyrics
-                textSize = 17f
-                setTextColor(skin.text)
-                setPadding(dp(18), dp(16), dp(18), dp(16))
-                setLineSpacing(dp(6).toFloat(), 1f)
+                textSize = 18f
+                setTextColor(Color.rgb(0, 190, 255))
+                setPadding(dp(20), dp(20), dp(20), dp(20))
+                setLineSpacing(dp(8).toFloat(), 1.1f)
                 setTextIsSelectable(true)
+                setBackgroundColor(Color.rgb(5, 7, 18))
             }
 
             val scrollView = ScrollView(this).apply {
+                setBackgroundColor(Color.rgb(5, 7, 18))
                 addView(lyricsText)
                 isFillViewport = true
             }
-
             dialog.setView(scrollView)
             dialog.setTitle(
                 if (result.synced) "♪ SYNCED LYRICS"
