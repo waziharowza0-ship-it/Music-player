@@ -3002,10 +3002,17 @@ for (i in 0 until Engine.eqBands()) {
 
     col.addView(card, lp(MATCH, WRAP, 0, 6))
 }
-    col.addView(
+        col.addView(
         button("↺  RESET EQUALIZER") {
             Engine.resetEq()
             showTab(3)
+        }.apply {
+            setTextColor(neonBlue)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 18, 38))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), neonBlue)
+            }
         },
         lp(MATCH, dp(48), 0, 14)
     )
