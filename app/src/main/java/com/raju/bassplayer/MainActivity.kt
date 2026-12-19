@@ -3073,73 +3073,86 @@ addToneControl("BASS (31 Hz)", 0)
 addToneControl("TREBLE (16 kHz)", 9)
 section("AUDIO LAB", "Balance, Stereo Width & Mono Audio")
 
-// LEFT / RIGHT BALANCE
-val balanceLabel = label(
-    "BALANCE: CENTER",
-    13f, skin.text, true
-)
-col.addView(balanceLabel, lp(MATCH, WRAP, 4, 2))
 
-val balanceBar = SeekBar(this).apply {
-    max = 200
-    progress = ((Engine.audioBalance() + 1f) * 100f).toInt()
+// FOUR ROTARY AUDIO CONTROLS
+
+val knobRow1 = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
 }
 
-balanceBar.setOnSeekBarChangeListener(
-    object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(
-            seekBar: SeekBar?,
-            progress: Int,
-            fromUser: Boolean
-        ) {
-            if (fromUser) {
-                val value = (progress - 100) / 100f
-                Engine.setAudioBalance(value)
-
-                balanceLabel.text = when {
-                    value < -0.02f -> "BALANCE: LEFT"
-                    value > 0.02f -> "BALANCE: RIGHT"
-                    else -> "BALANCE: CENTER"
-                }
-            }
-        }
-
-        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-    }
-)
-col.addView(balanceBar, lp(MATCH, WRAP, 0, 12))
-
-// STEREO WIDTH
-val widthLabel = label(
-    "STEREO WIDTH: ${(Engine.stereoWidth() * 100).toInt()}%",
-    13f, skin.text, true
-)
-col.addView(widthLabel, lp(MATCH, WRAP, 0, 2))
-
-val widthBar = SeekBar(this).apply {
-    max = 200
-    progress = (Engine.stereoWidth() * 100).toInt()
+val knobRow2 = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
 }
 
-widthBar.setOnSeekBarChangeListener(
-    object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(
-            seekBar: SeekBar?,
-            progress: Int,
-            fromUser: Boolean
-        ) {
-            if (fromUser) {
-                Engine.setStereoWidth(progress / 100f)
-                widthLabel.text = "STEREO WIDTH: $progress%"
+val knobParams = LinearLayout.LayoutParams(
+    0,
+    dp(155),
+    1f
+).apply {
+    setMargins(dp(4), dp(4), dp(4), dp(4))
+}
+
+knobRow1.addView(
+    RotaryKnob(
+        "BALANCE",
+        -1f,
+        1f,
+        Engine.audioBalance(),
+        { value ->
+            when {
+                value < -0.02f -> "LEFT"
+                value > 0.02f -> "RIGHT"
+                else -> "CENTER"
             }
         }
-
-        override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-        override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-    }
+    ) { value ->
+        Engine.setAudioBalance(value)
+    },
+    knobParams
 )
-col.addView(widthBar, lp(MATCH, WRAP, 0, 12))
+
+knobRow1.addView(
+    RotaryKnob(
+        "STEREO",
+        0f,
+        2f,
+        Engine.stereoWidth(),
+        { value -> "${(value * 100).toInt()}%" }
+    ) { value ->
+        Engine.setStereoWidth(value)
+    },
+    knobParams
+)
+
+knobRow2.addView(
+    RotaryKnob(
+        "TEMPO",
+        0.5f,
+        2f,
+        Engine.playbackSpeed(),
+        { value -> "%.1fx".format(value) }
+    ) { value ->
+        Engine.setPlaybackSpeed(value)
+    },
+    knobParams
+)
+
+knobRow2.addView(
+    RotaryKnob(
+        "VOLUME",
+        0f,
+        1f,
+        Engine.masterVolume(),
+        { value -> "${(value * 100).toInt()}%" }
+    ) { value ->
+        Engine.setMasterVolume(value)
+    },
+    knobParams
+)
+
+col.addView(knobRow1, lp(MATCH, WRAP, 0, 2))
+col.addView(knobRow2, lp(MATCH, WRAP, 0, 8))
+
 
 // MONO AUDIO
 val monoSwitch = Switch(this).apply {
