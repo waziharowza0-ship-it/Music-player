@@ -2874,6 +2874,12 @@ loadArtwork(track, albumCover) { bitmap ->
     )
 
     root.addView(controls, lp(MATCH, dp(88), 0, 14))
+    root.addView(
+    button("☷  PLAYBACK QUEUE") {
+        showPlaybackQueue()
+    },
+    lp(MATCH, dp(48), 0, 10)
+)
 
     root.addView(
         button("♪  VIEW LYRICS") {
@@ -2895,7 +2901,33 @@ loadArtwork(track, albumCover) { bitmap ->
 
     return scroll(root)
 }
+private fun showPlaybackQueue() {
+    val tracks = Engine.queueTracks()
+    val current = Engine.queuePosition()
 
+    if (tracks.isEmpty()) {
+        Toast.makeText(
+            this,
+            "Queue is empty",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    val items = tracks.mapIndexed { index, track ->
+        val marker = if (index == current) "▶ " else ""
+        "$marker${index + 1}. ${track.title}\n   ${track.artist}"
+    }.toTypedArray()
+
+    AlertDialog.Builder(this)
+        .setTitle("PLAYBACK QUEUE (${tracks.size})")
+        .setItems(items) { _, which ->
+            Engine.playQueueItem(which)
+            openNowPlaying()
+        }
+        .setNegativeButton("CLOSE", null)
+        .show()
+}
     private var sleepTimerTask: Runnable? = null
 private fun showLyricsToggle() {
     val enabled = prefs.getBoolean("lyrics_enabled", true)
