@@ -4149,6 +4149,7 @@ private fun nowPlayingView(track: Track): View {
     val albumCover = ImageView(this).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         background = rounded(dark, 18)
+                clipToOutline = true
         setImageResource(android.R.drawable.ic_menu_gallery)
     }
 
