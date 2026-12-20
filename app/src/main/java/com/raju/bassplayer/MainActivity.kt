@@ -2754,15 +2754,42 @@ private fun deleteSong(track: Track) {
 
     col.setPadding(dp(14), dp(12), dp(14), dp(20))
 
-    col.addView(
-        label("♥ YOUR FAVORITES", 24f, skin.text, true),
-        lp(MATCH, WRAP, 0, 5)
+    
+    val favoriteHeader = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(12, 25, 55),
+                Color.rgb(48, 22, 72)
+            )
+        ).apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), Color.rgb(90, 85, 175))
+        }
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+        elevation = dp(4).toFloat()
+    }
+
+    favoriteHeader.addView(
+        label("♥ YOUR FAVORITES", 24f, Color.WHITE, true),
+        lp(MATCH, WRAP, 0, 7)
+    )
+
+    favoriteHeader.addView(
+        label(
+            "${favorites.size} songs saved",
+            13f,
+            Color.rgb(175, 205, 245)
+        ),
+        lp(MATCH, WRAP)
     )
 
     col.addView(
-        label("${favorites.size} любим songs", 12f, skin.sub),
+        favoriteHeader,
         lp(MATCH, WRAP, 0, 14)
     )
+
 
     val search = EditText(this).apply {
         hint = "⌕  Search favorite songs..."
