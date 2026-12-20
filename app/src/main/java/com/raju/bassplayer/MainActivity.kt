@@ -2316,13 +2316,32 @@ private fun refreshHomePlayer() {
                 )
                         }
         } else {
+            
+            val backButton = button("←  BACK TO FOLDERS") {
+                if (!goBackToPreviousScreen()) {
+                    folder = null
+                    showTab(1)
+                }
+            }.apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(
+                        Color.rgb(15, 35, 70),
+                        Color.rgb(45, 25, 75)
+                    )
+                ).apply {
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), Color.rgb(75, 125, 205))
+                }
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                elevation = dp(3).toFloat()
+            }
+
             col.addView(
-                button("← Back to folders") {
-                    if (!goBackToPreviousScreen()) {
-                        folder = null
-                        showTab(1)
-                    }
-                },
+                backButton,
                 lp(MATCH, WRAP, 0, 10)
             )
 
