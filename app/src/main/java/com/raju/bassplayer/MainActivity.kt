@@ -2382,23 +2382,23 @@ private fun songRow(
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    info.addView(
-        label(track.title, 14f, skin.text, true).apply {
+        info.addView(
+        label(track.title, 14f, Color.WHITE, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
     )
 
     info.addView(
-        label(track.artist, 12f, skin.sub).apply {
+        label(track.artist, 12f, Color.rgb(160, 190, 225)).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         },
-        lp(MATCH, WRAP, 0, 3)
+        lp(MATCH, WRAP, 0, 4)
     )
 
     info.addView(
-        label("📁 ${track.folder}", 10f, skin.accent).apply {
+        label("📁  ${track.folder}", 10f, Color.rgb(95, 190, 255), true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
