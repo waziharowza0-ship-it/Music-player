@@ -1887,10 +1887,11 @@ Engine.currentTrack()?.let { track ->
         gravity = Gravity.CENTER
     }
 
-    bShuffle = control("⇄", 12f) {
+        bShuffle = control("⇄", 12f) {
         Engine.toggleShuffle()
+    }.apply {
+        setShadowLayer(9f, 0f, 0f, skin.accent)
     }
-
         val prev = control("⏮", 17f) {
         Engine.prev()
     }.apply {
@@ -1915,8 +1916,10 @@ Engine.currentTrack()?.let { track ->
         setShadowLayer(9f, 0f, 0f, skin.accent)
     }
 
-    bRepeat = control("↻", 12f) {
+        bRepeat = control("↻", 12f) {
         Engine.cycleRepeat()
+    }.apply {
+        setShadowLayer(9f, 0f, 0f, skin.accent)
     }
 
     bFav = control("♡", 14f) {
