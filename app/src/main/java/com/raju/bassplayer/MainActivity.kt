@@ -4127,10 +4127,22 @@ private fun nowPlayingView(track: Track): View {
 
     root.addView(header, lp(MATCH, dp(52)))
 
-    val coverPanel = LinearLayout(this).apply {
+        val coverPanel = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = neonCard()
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(0, 100, 210),
+                Color.rgb(125, 35, 210)
+            )
+        ).apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(2), neonBlue)
+        }
+
+        elevation = dp(12).toFloat()
         setPadding(dp(12), dp(12), dp(12), dp(12))
     }
 
