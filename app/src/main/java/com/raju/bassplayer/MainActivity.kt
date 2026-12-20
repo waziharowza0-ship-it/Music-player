@@ -4170,9 +4170,10 @@ private fun nowPlayingView(track: Track): View {
     }
 
     root.addView(
-        label(track.title, 21f, white, true).apply {
+                label(track.title, 21f, white, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
+            setShadowLayer(14f, 0f, 0f, neonBlue)
         },
         lp(MATCH, WRAP, 8, 4)
     )
