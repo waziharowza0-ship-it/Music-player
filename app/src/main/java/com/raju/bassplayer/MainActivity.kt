@@ -2286,17 +2286,35 @@ private fun refreshHomePlayer() {
         if (folder == null) {
             val groups = Engine.tracks.groupBy { it.folder }
 
-            groups.keys.sorted().forEach { name ->
+                        groups.keys.sorted().forEach { name ->
+                val folderButton = button(
+                    "📁  $name  (${groups[name]?.size ?: 0})"
+                ) {
+                    rememberScreen()
+                    folder = name
+                    showTab(1)
+                }.apply {
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(
+                            Color.rgb(15, 35, 70),
+                            Color.rgb(45, 25, 75)
+                        )
+                    ).apply {
+                        cornerRadius = dp(16).toFloat()
+                        setStroke(dp(1), Color.rgb(75, 125, 205))
+                    }
+                    setTextColor(Color.WHITE)
+                    elevation = dp(3).toFloat()
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(16), dp(15), dp(16), dp(15))
+                }
+
                 col.addView(
-                    button(
-                        "📁  $name  (${groups[name]?.size ?: 0})"
-                    ) {
-                        rememberScreen()
-                        folder = name
-                        showTab(1)
-                    },
-                    lp(MATCH, WRAP, 0, 8)
+                    folderButton,
+                    lp(MATCH, WRAP, 0, 9)
                 )
+            }
             }
         } else {
             col.addView(
