@@ -1816,9 +1816,12 @@ private fun showRecentlyPlayed() {
         homeLiveVisualizer?.setPlaying(false)
         homeLiveVisualizer = null
 
-        miniDiscContainer = FrameLayout(this).apply {
-            background = rounded(skin.bg, 14)
+                miniDiscContainer = FrameLayout(this).apply {
+            background = rounded(skin.bg, 14).apply {
+                setStroke(dp(2), skin.accent)
+            }
             clipToOutline = true
+            elevation = dp(8).toFloat()
         }
 
         miniDeck = DeckAnimationView(this).apply {
