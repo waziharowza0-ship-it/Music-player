@@ -2219,8 +2219,8 @@ private fun refreshHomePlayer() {
         }
     }
 
-    heading.addView(
-        button("↕ SORT") {
+        heading.addView(
+        button("↕  SORT") {
             val options = arrayOf(
                 "Song name (A–Z)",
                 "Song name (Z–A)",
@@ -2235,6 +2235,19 @@ private fun refreshHomePlayer() {
                     showSongs(search.text.toString().trim())
                 }
                 .show()
+        }.apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    Color.rgb(0, 125, 225),
+                    Color.rgb(105, 55, 205)
+                )
+            ).apply {
+                cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), Color.rgb(110, 175, 255))
+            }
+            setTextColor(Color.WHITE)
+            elevation = dp(3).toFloat()
         }
     )
 
