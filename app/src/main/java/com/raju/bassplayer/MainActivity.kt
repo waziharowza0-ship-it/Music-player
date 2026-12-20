@@ -4182,6 +4182,7 @@ private fun nowPlayingView(track: Track): View {
         label(track.artist, 14f, neonBlue).apply {
             gravity = Gravity.CENTER
             maxLines = 1
+                        setShadowLayer(9f, 0f, 0f, neonBlue)
         },
         lp(MATCH, WRAP, 2, 12)
     )
