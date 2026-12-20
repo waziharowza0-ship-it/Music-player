@@ -2791,18 +2791,29 @@ private fun deleteSong(track: Track) {
     )
 
 
-    val search = EditText(this).apply {
+        val search = EditText(this).apply {
         hint = "⌕  Search favorite songs..."
         textSize = 14f
-        setTextColor(skin.text)
-        setHintTextColor(skin.sub)
-        background = rounded(skin.card, 16)
-        setPadding(dp(15), dp(12), dp(15), dp(12))
-        setSingleLine(true)
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.rgb(145, 170, 210))
+        isSingleLine = true
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(15, 30, 58),
+                Color.rgb(38, 25, 65)
+            )
+        ).apply {
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), Color.rgb(75, 110, 185))
+        }
+
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        elevation = dp(2).toFloat()
     }
 
     col.addView(search, lp(MATCH, WRAP, 0, 12))
-
     
     val playFavoritesButton = button("▶  PLAY ALL FAVORITES") {
         if (favorites.isNotEmpty()) {
