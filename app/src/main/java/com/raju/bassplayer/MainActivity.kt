@@ -2345,9 +2345,18 @@ private fun songRow(
         elevation = dp(3).toFloat()
     }
 
-    val cover = ImageView(this).apply {
+        val cover = ImageView(this).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
-        background = rounded(skin.bg, 12)
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(20, 65, 115),
+                Color.rgb(75, 35, 125)
+            )
+        ).apply {
+            cornerRadius = dp(13).toFloat()
+            setStroke(dp(2), Color.rgb(85, 165, 255))
+        }
         clipToOutline = true
 
         val art = artwork(track)
@@ -2355,8 +2364,10 @@ private fun songRow(
             setImageBitmap(art)
         } else {
             setImageResource(android.R.drawable.ic_media_play)
-            setColorFilter(skin.accent)
+            setColorFilter(Color.rgb(100, 195, 255))
         }
+
+        elevation = dp(5).toFloat()
     }
 
     row.addView(
