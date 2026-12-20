@@ -4472,6 +4472,7 @@ private fun showPlaybackQueue() {
         }
         .setNegativeButton("CLOSE", null)
         .show()
+                setShadowLayer(8f, 0f, 0f, neonPurple)
 }
     private var sleepTimerTask: Runnable? = null
 private fun showLyricsToggle() {
