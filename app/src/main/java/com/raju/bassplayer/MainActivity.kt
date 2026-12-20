@@ -2314,8 +2314,7 @@ private fun refreshHomePlayer() {
                     folderButton,
                     lp(MATCH, WRAP, 0, 9)
                 )
-            }
-            }
+                        }
         } else {
             col.addView(
                 button("← Back to folders") {
