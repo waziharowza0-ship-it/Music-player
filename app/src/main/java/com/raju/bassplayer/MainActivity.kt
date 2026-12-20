@@ -2023,7 +2023,7 @@ private fun updateMiniGlow() {
 
                     addUpdateListener { animation ->
                         val glow = animation.animatedValue as Float
-                        card.elevation = dp(glow).toFloat()
+                        card.elevation = dp(glow.toInt()).toFloat()
                     }
 
                     start()
