@@ -2328,11 +2328,21 @@ private fun songRow(
     list: List<Track>,
     index: Int
 ): View {
-    val row = LinearLayout(this).apply {
+        val row = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = rounded(skin.card, 16)
-        setPadding(dp(10), dp(10), dp(10), dp(10))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(15, 28, 52),
+                Color.rgb(30, 23, 55)
+            )
+        ).apply {
+            cornerRadius = dp(17).toFloat()
+            setStroke(dp(1), Color.rgb(55, 75, 135))
+        }
+        setPadding(dp(11), dp(11), dp(11), dp(11))
+        elevation = dp(3).toFloat()
     }
 
     val cover = ImageView(this).apply {
