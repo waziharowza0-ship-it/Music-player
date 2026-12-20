@@ -4267,6 +4267,7 @@ private fun nowPlayingView(track: Track): View {
         formatTime(Engine.position()), 13f, neonBlue, true
     ).apply {
         typeface = android.graphics.Typeface.MONOSPACE
+                    setShadowLayer(8f, 0f, 0f, neonBlue)
     }
 
     timeTotal = label(
