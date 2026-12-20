@@ -1891,8 +1891,10 @@ Engine.currentTrack()?.let { track ->
         Engine.toggleShuffle()
     }
 
-    val prev = control("⏮", 17f) {
+        val prev = control("⏮", 17f) {
         Engine.prev()
+    }.apply {
+        setShadowLayer(9f, 0f, 0f, skin.accent)
     }
 
         bPlay = control(
@@ -1907,8 +1909,10 @@ Engine.currentTrack()?.let { track ->
         setShadowLayer(12f, 0f, 0f, skin.accent)
     }
 
-    val next = control("⏭", 17f) {
+        val next = control("⏭", 17f) {
         Engine.next()
+    }.apply {
+        setShadowLayer(9f, 0f, 0f, skin.accent)
     }
 
     bRepeat = control("↻", 12f) {
