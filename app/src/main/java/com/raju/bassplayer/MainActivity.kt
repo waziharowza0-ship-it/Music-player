@@ -2030,24 +2030,43 @@ private fun refreshHomePlayer() {
     val col = column()
     var sortMode = 0
 
-    col.addView(
-        label("GOOD MUSIC, GOOD VIBES", 11f, skin.accent, true),
-        lp(MATCH, WRAP, 0, 5)
+        val hero = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(10, 22, 48),
+                Color.rgb(35, 20, 75),
+                Color.rgb(12, 28, 52)
+            )
+        ).apply {
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), Color.rgb(75, 105, 210))
+        }
+        setPadding(dp(18), dp(17), dp(18), dp(17))
+        elevation = dp(4).toFloat()
+    }
+
+    hero.addView(
+        label("RAJU  •  MUSIC EXPERIENCE", 11f, Color.rgb(75, 205, 255), true),
+        lp(MATCH, WRAP, 0, 7)
     )
 
-    col.addView(
-        label("YOUR MUSIC", 27f, skin.text, true),
+    hero.addView(
+        label("YOUR MUSIC", 28f, Color.WHITE, true),
         lp(MATCH, WRAP, 0, 4)
     )
 
-    col.addView(
+    hero.addView(
         label(
-            "${Engine.tracks.size} songs in your library",
+            "${Engine.tracks.size} songs in your library  •  Your sound, your world",
             12f,
-            skin.sub
+            Color.rgb(190, 202, 230)
         ),
-        lp(MATCH, WRAP, 0, 14)
+        lp(MATCH, WRAP)
     )
+
+    col.addView(hero, lp(MATCH, WRAP, 0, 14))
 
     val search = EditText(this).apply {
         hint = "⌕  Search songs or artists..."
