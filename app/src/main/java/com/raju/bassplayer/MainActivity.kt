@@ -4171,7 +4171,43 @@ private fun nowPlayingView(track: Track): View {
         },
         lp(MATCH, WRAP, 2, 12)
     )
+    lateinit var favoriteButton: TextView
 
+    fun updateFavoriteButton() {
+        val saved = Engine.isFav(track)
+        favoriteButton.text =
+            if (saved) "♥  ADDED TO FAVORITES"
+            else "♡  ADD TO FAVORITES"
+
+        favoriteButton.setTextColor(
+            if (saved) Color.rgb(255, 80, 145) else white
+        )
+
+        favoriteButton.background = GradientDrawable().apply {
+            setColor(panel)
+            cornerRadius = dp(14).toFloat()
+            setStroke(
+                dp(1),
+                if (saved) Color.rgb(255, 80, 145) else neonPurple
+            )
+        }
+    }
+
+    favoriteButton = control(
+        if (Engine.isFav(track)) "♥  ADDED TO FAVORITES"
+        else "♡  ADD TO FAVORITES",
+        13f
+    ) {
+        Engine.toggleFav(track)
+        updateFavoriteButton()
+    }
+
+    updateFavoriteButton()
+
+    root.addView(
+        favoriteButton,
+        lp(MATCH, dp(48), 4, 12)
+    )
     val seek = SeekBar(this).apply {
         max = maxOf(1, Engine.duration())
         progress = Engine.position().coerceIn(0, max)
