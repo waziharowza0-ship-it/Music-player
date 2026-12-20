@@ -1855,16 +1855,18 @@ Engine.currentTrack()?.let { track ->
         setPadding(dp(10), 0, dp(4), 0)
     }
 
-    nowTitle = label("Choose a song", 13f, skin.text, true).apply {
+        nowTitle = label("Choose a song", 13f, skin.text, true).apply {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
+        setShadowLayer(8f, 0f, 0f, skin.accent)
     }
 
     nowArtist = label("RAJU MUSIC PLAYER", 10f, skin.sub).apply {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
+        setShadowLayer(5f, 0f, 0f, skin.accent)
     }
 
     info.addView(nowTitle, lp(MATCH, WRAP, 0, 3))
