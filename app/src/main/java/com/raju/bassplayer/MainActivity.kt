@@ -4206,6 +4206,12 @@ private fun nowPlayingView(track: Track): View {
                 if (saved) Color.rgb(255, 80, 145) else neonPurple
             )
         }
+                    favoriteButton.setShadowLayer(
+                if (saved) 16f else 0f,
+                0f,
+                0f,
+                Color.rgb(255, 80, 145)
+            )
     }
 
     favoriteButton = control(
