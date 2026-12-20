@@ -4274,6 +4274,7 @@ private fun nowPlayingView(track: Track): View {
         formatTime(Engine.duration()), 13f, neonPurple, true
     ).apply {
         typeface = android.graphics.Typeface.MONOSPACE
+                setShadowLayer(8f, 0f, 0f, Color.rgb(170, 80, 255))
     }
 
     times.addView(
