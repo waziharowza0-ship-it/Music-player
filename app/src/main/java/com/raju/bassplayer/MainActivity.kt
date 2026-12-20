@@ -2073,7 +2073,7 @@ private fun refreshHomePlayer() {
         textSize = 14f
         setTextColor(Color.WHITE)
         setHintTextColor(Color.rgb(145, 165, 205))
-        singleLine = true
+        isSingleLine = true
         background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(
