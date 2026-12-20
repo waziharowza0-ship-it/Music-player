@@ -2004,8 +2004,13 @@ private fun refreshHomePlayer() {
     }
 
         miniDeck?.setPlaying(Engine.isPlaying)
-    homeLiveVisualizer?.setPlaying(Engine.isPlaying)
-    updateMiniGlow()
+
+homeLiveVisualizer?.apply {
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+}
+
+updateMiniGlow()
 }
 
 private fun updateMiniGlow() {
