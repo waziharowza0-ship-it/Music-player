@@ -4175,7 +4175,7 @@ private fun nowPlayingView(track: Track): View {
             maxLines = 2
             setShadowLayer(14f, 0f, 0f, neonBlue)
         },
-        lp(MATCH, WRAP, 8, 4)
+        lp(MATCH, WRAP, 8, 8)
     )
 
     root.addView(
@@ -4184,7 +4184,7 @@ private fun nowPlayingView(track: Track): View {
             maxLines = 1
                         setShadowLayer(9f, 0f, 0f, neonBlue)
         },
-        lp(MATCH, WRAP, 2, 12)
+        lp(MATCH, WRAP, 4, 12)
     )
     lateinit var favoriteButton: TextView
 
