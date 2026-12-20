@@ -4236,6 +4236,7 @@ private fun nowPlayingView(track: Track): View {
             android.content.res.ColorStateList.valueOf(neonPurple)
         thumbTintList =
             android.content.res.ColorStateList.valueOf(neonBlue)
+                    setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     }
 
     detailSeek = seek
