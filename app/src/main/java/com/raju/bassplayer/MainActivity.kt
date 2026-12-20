@@ -2149,13 +2149,25 @@ private fun refreshHomePlayer() {
 
     col.addView(actions, lp(MATCH, WRAP, 0, 16))
 
-    val heading = LinearLayout(this).apply {
+        val heading = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(15, 28, 55),
+                Color.rgb(35, 22, 65)
+            )
+        ).apply {
+            cornerRadius = dp(15).toFloat()
+            setStroke(dp(1), Color.rgb(65, 95, 175))
+        }
+        setPadding(dp(14), dp(12), dp(10), dp(12))
+        elevation = dp(2).toFloat()
     }
 
     heading.addView(
-        label("ALL TRACKS", 13f, skin.text, true),
+        label("♫  ALL TRACKS", 14f, Color.rgb(100, 195, 255), true),
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
 
