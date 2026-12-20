@@ -106,7 +106,7 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
         restoringScreen = false
         return true
     }
-
+    
     private var largeDeck: DeckAnimationView? = null
     private var liveVisualizer: LiveVisualizerView? = null
     private var homeLiveVisualizer: LiveVisualizerView? = null
@@ -114,7 +114,8 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
     private var miniDiscContainer: FrameLayout? = null
     private var miniDisplayedUri: String? = null
     private var miniAnimationStyle = 0
-
+    private var miniPlayerCard: LinearLayout? = null
+    private var miniGlowAnimator: android.animation.ValueAnimator? = null
     private val miniStyles = listOf(
         "Vinyl Disc",
         "Mirror CD",
