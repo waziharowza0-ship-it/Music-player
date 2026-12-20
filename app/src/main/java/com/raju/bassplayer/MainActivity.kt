@@ -2037,7 +2037,6 @@ private fun updateMiniGlow() {
 }
 
     private fun showTab(index: Int) {
-    private fun showTab(index: Int) {
         tab = index
         showingLibrary = false
         showingNowPlaying = false
