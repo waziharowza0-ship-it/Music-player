@@ -2415,18 +2415,44 @@ private fun songRow(
         }
     )
 
-    val favoriteButton = control(
+        val favoriteButton = control(
         if (Engine.isFav(track)) "♥" else "♡"
     ) {}
 
-favoriteButton.setOnClickListener {
-    Engine.toggleFav(track)
-    favoriteButton.text =
-        if (Engine.isFav(track)) "♥" else "♡"
-    refresh()
-}
+    favoriteButton.setTextColor(
+        if (Engine.isFav(track)) {
+            Color.rgb(255, 75, 125)
+        } else {
+            Color.rgb(180, 195, 225)
+        }
+    )
 
-row.addView(favoriteButton)
+    favoriteButton.background = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(
+            Color.rgb(55, 25, 55),
+            Color.rgb(30, 25, 55)
+        )
+    ).apply {
+        cornerRadius = dp(12).toFloat()
+        setStroke(dp(1), Color.rgb(135, 65, 125))
+    }
+
+    favoriteButton.setOnClickListener {
+        Engine.toggleFav(track)
+        favoriteButton.text =
+            if (Engine.isFav(track)) "♥" else "♡"
+        favoriteButton.setTextColor(
+            if (Engine.isFav(track)) {
+                Color.rgb(255, 75, 125)
+            } else {
+                Color.rgb(180, 195, 225)
+            }
+        )
+        refresh()
+    }
+
+    row.addView(favoriteButton)
 
     row.setOnClickListener {
         Engine.playContext(list, index)
