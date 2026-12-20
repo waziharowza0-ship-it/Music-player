@@ -2409,11 +2409,24 @@ private fun songRow(
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
 
-        row.addView(
-        control("⋮", 24f) {
-            showSongMenu(track)
+            val menuButton = control("⋮", 24f) {
+        showSongMenu(track)
+    }.apply {
+        setTextColor(Color.rgb(110, 195, 255))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.rgb(25, 45, 85),
+                Color.rgb(50, 30, 85)
+            )
+        ).apply {
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), Color.rgb(75, 115, 195))
         }
-    )
+        elevation = dp(2).toFloat()
+    }
+
+    row.addView(menuButton)
 
         val favoriteButton = control(
         if (Engine.isFav(track)) "♥" else "♡"
