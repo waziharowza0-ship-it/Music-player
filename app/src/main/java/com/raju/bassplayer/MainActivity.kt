@@ -2803,16 +2803,35 @@ private fun deleteSong(track: Track) {
 
     col.addView(search, lp(MATCH, WRAP, 0, 12))
 
+    
+    val playFavoritesButton = button("▶  PLAY ALL FAVORITES") {
+        if (favorites.isNotEmpty()) {
+            Engine.playContext(favorites, 0)
+            rememberScreen()
+            openNowPlaying()
+        }
+    }.apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(15, 90, 175),
+                Color.rgb(90, 45, 175)
+            )
+        ).apply {
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), Color.rgb(100, 175, 255))
+        }
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        elevation = dp(4).toFloat()
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+    }
+
     col.addView(
-        button("▶  PLAY ALL FAVORITES") {
-            if (favorites.isNotEmpty()) {
-                Engine.playContext(favorites, 0)
-                rememberScreen()
-                openNowPlaying()
-            }
-        },
+        playFavoritesButton,
         lp(MATCH, WRAP, 0, 14)
     )
+
 
     val songList = column()
 
