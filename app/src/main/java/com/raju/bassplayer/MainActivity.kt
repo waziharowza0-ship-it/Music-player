@@ -2003,9 +2003,40 @@ private fun refreshHomePlayer() {
         }
     }
 
-    miniDeck?.setPlaying(Engine.isPlaying)
+        miniDeck?.setPlaying(Engine.isPlaying)
     homeLiveVisualizer?.setPlaying(Engine.isPlaying)
+    updateMiniGlow()
 }
+
+private fun updateMiniGlow() {
+    val card = miniPlayerCard ?: return
+
+    if (Engine.isPlaying) {
+        if (miniGlowAnimator?.isStarted != true) {
+            miniGlowAnimator =
+                android.animation.ValueAnimator.ofFloat(6f, 14f).apply {
+                    duration = 900
+                    repeatCount =
+                        android.animation.ValueAnimator.INFINITE
+                    repeatMode =
+                        android.animation.ValueAnimator.REVERSE
+
+                    addUpdateListener { animation ->
+                        val glow = animation.animatedValue as Float
+                        card.elevation = dp(glow).toFloat()
+                    }
+
+                    start()
+                }
+        }
+    } else {
+        miniGlowAnimator?.cancel()
+        miniGlowAnimator = null
+        card.elevation = dp(8).toFloat()
+    }
+}
+
+    private fun showTab(index: Int) {
     private fun showTab(index: Int) {
         tab = index
         showingLibrary = false
