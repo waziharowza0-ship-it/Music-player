@@ -1785,7 +1785,8 @@ private fun showRecentlyPlayed() {
     }
 
     private fun buildPlayer(): View {
-        val card = LinearLayout(this).apply {
+                val card = LinearLayout(this).apply {
+            miniPlayerCard = this
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         background = rounded(skin.card, 18).apply {
