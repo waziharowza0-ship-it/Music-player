@@ -1895,7 +1895,7 @@ Engine.currentTrack()?.let { track ->
         Engine.prev()
     }
 
-    bPlay = control(
+        bPlay = control(
         if (Engine.isPlaying) "Ⅱ" else "▶",
         20f
     ) {
@@ -1903,6 +1903,8 @@ Engine.currentTrack()?.let { track ->
         bPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
         miniDeck?.setPlaying(Engine.isPlaying)
         homeLiveVisualizer?.setPlaying(Engine.isPlaying)
+    }.apply {
+        setShadowLayer(12f, 0f, 0f, skin.accent)
     }
 
     val next = control("⏭", 17f) {
