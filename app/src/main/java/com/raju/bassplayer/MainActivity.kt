@@ -1922,10 +1922,12 @@ Engine.currentTrack()?.let { track ->
         setShadowLayer(9f, 0f, 0f, skin.accent)
     }
 
-    bFav = control("♡", 14f) {
+        bFav = control("♡", 14f) {
         Engine.currentTrack()?.let {
             Engine.toggleFav(it)
         }
+    }.apply {
+        setShadowLayer(10f, 0f, 0f, Color.rgb(255, 80, 145))
     }
 
     listOf(
