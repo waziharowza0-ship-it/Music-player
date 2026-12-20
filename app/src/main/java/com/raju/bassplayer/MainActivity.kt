@@ -2068,16 +2068,27 @@ private fun refreshHomePlayer() {
 
     col.addView(hero, lp(MATCH, WRAP, 0, 14))
 
-    val search = EditText(this).apply {
-        hint = "⌕  Search songs or artists..."
+        val search = EditText(this).apply {
+        hint = "  🔍  Search your music..."
         textSize = 14f
-        setTextColor(skin.text)
-        setHintTextColor(skin.sub)
-        background = rounded(skin.card, 16)
-        setPadding(dp(15), dp(12), dp(15), dp(12))
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.rgb(145, 165, 205))
+        singleLine = true
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(17, 30, 58),
+                Color.rgb(28, 25, 58)
+            )
+        ).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.rgb(65, 105, 190))
+        }
+        setPadding(dp(17), dp(15), dp(17), dp(15))
+        elevation = dp(3).toFloat()
     }
 
-    col.addView(search, lp(MATCH, WRAP, 0, 12))
+    col.addView(search, lp(MATCH, WRAP, 0, 14))
 
     val actions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
