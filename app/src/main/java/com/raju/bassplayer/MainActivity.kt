@@ -4233,12 +4233,34 @@ private fun nowPlayingView(track: Track): View {
         setPadding(dp(4), dp(5), dp(4), dp(5))
     }
 
-    controls.addView(
-        control("⇄", 21f) {
-            Engine.toggleShuffle()
-        },
-        lp(dp(48), dp(58))
-    )
+        fun updateModeButton(
+        button: TextView,
+        enabled: Boolean,
+        activeColor: Int
+    ) {
+        button.setTextColor(if (enabled) activeColor else white)
+        button.background = GradientDrawable().apply {
+            setColor(panel)
+            cornerRadius = dp(14).toFloat()
+            setStroke(
+                dp(1),
+                if (enabled) activeColor else Color.DKGRAY
+            )
+        }
+    }
+
+    lateinit var shuffleButton: TextView
+    shuffleButton = control("⇄", 21f) {
+        Engine.toggleShuffle()
+        updateModeButton(
+            shuffleButton,
+            Engine.shuffle,
+            neonBlue
+        )
+    }
+    updateModeButton(shuffleButton, Engine.shuffle, neonBlue)
+
+    controls.addView(shuffleButton, lp(dp(48), dp(58)))
 
     controls.addView(
         control("⏮", 25f) {
@@ -4279,12 +4301,22 @@ private fun nowPlayingView(track: Track): View {
         lp(dp(52), dp(58))
     )
 
-    controls.addView(
-        control("↻", 21f) {
-            Engine.cycleRepeat()
-        },
-        lp(dp(48), dp(58))
+    lateinit var repeatButton: TextView
+    repeatButton = control("↻", 21f) {
+        Engine.cycleRepeat()
+        updateModeButton(
+            repeatButton,
+            Engine.repeat != 0,
+            neonPurple
+        )
+    }
+    updateModeButton(
+        repeatButton,
+        Engine.repeat != 0,
+        neonPurple
     )
+
+    controls.addView(repeatButton, lp(dp(48), dp(58)))
 
     root.addView(
         controls,
