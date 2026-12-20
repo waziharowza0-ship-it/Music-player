@@ -1784,13 +1784,15 @@ private fun showRecentlyPlayed() {
     }
 
     private fun buildPlayer(): View {
-    val card = LinearLayout(this).apply {
+        val card = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = rounded(skin.card, 18)
+        background = rounded(skin.card, 18).apply {
+            setStroke(dp(1), skin.accent)
+        }
         setPadding(dp(9), dp(8), dp(9), dp(8))
         minimumHeight = dp(82)
-        elevation = dp(3).toFloat()
+        elevation = dp(8).toFloat()
     }
 
     val liveMode = prefs.getBoolean("live_visualization_mode", false)
