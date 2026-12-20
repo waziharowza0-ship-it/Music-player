@@ -2090,30 +2090,60 @@ private fun refreshHomePlayer() {
 
     col.addView(search, lp(MATCH, WRAP, 0, 14))
 
-    val actions = LinearLayout(this).apply {
+        val actions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
     }
 
+    val playAllButton = button("▶  PLAY ALL") {
+        if (Engine.tracks.isNotEmpty()) {
+            Engine.playContext(Engine.tracks, 0)
+            rememberScreen()
+            openNowPlaying()
+        }
+    }.apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(0, 145, 255),
+                Color.rgb(90, 65, 230)
+            )
+        ).apply {
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), Color.rgb(100, 190, 255))
+        }
+        setTextColor(Color.WHITE)
+        elevation = dp(4).toFloat()
+    }
+
     actions.addView(
-        button("▶  PLAY ALL") {
-            if (Engine.tracks.isNotEmpty()) {
-                Engine.playContext(Engine.tracks, 0)
-                rememberScreen()
-                openNowPlaying()
-            }
-        },
+        playAllButton,
         LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-            marginEnd = dp(5)
+            marginEnd = dp(6)
         }
     )
 
+    val scanButton = button("⟳  SCAN") {
+        scan()
+    }.apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.rgb(55, 35, 105),
+                Color.rgb(20, 75, 115)
+            )
+        ).apply {
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), Color.rgb(100, 105, 220))
+        }
+        setTextColor(Color.WHITE)
+        elevation = dp(4).toFloat()
+    }
+
     actions.addView(
-        button("⟳  SCAN") {
-            scan()
-        },
+        scanButton,
         LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-            marginStart = dp(5)
+            marginStart = dp(6)
         }
     )
 
