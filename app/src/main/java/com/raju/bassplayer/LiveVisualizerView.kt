@@ -86,8 +86,6 @@ private fun showCaptureError(message: String) {
         try {
             val capture = Visualizer(id)
 
-            val range = Visualizer.getCaptureSizeRange()
-            capture.captureSize = range[1]
 
             capture.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
