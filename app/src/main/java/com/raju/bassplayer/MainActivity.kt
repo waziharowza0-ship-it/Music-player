@@ -4153,6 +4153,8 @@ private fun loadArtwork(
     
     private fun openNowPlaying() {
         val track = Engine.currentTrack() ?: return
+        nowPlayingVisualizer?.setPlaying(false)
+nowPlayingVisualizer = null
         largeDeck?.setPlaying(false)
         largeDeck = null
         showingLibrary = false
