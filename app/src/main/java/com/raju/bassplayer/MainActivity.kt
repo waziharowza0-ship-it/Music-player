@@ -2029,7 +2029,10 @@ liveVisualizer?.apply {
     setAudioSessionId(Engine.audioSessionId())
     setPlaying(Engine.isPlaying)
 }
-
+nowPlayingVisualizer?.apply {
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+}
 updateMiniGlow()
 }
 
