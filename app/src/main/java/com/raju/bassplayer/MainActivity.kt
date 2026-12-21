@@ -4245,7 +4245,17 @@ private fun nowPlayingView(track: Track): View {
             albumCover.setImageBitmap(bitmap)
         }
     }
+nowPlayingVisualizer = LiveVisualizerView(this).apply {
+    setStyle(prefs.getInt("live_visualizer_style", 0).coerceIn(0, 11))
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+    background = rounded(Color.rgb(10, 13, 30), 14)
+}
 
+root.addView(
+    nowPlayingVisualizer,
+    lp(MATCH, dp(105), 10, 4)
+)
     root.addView(
                 label(track.title, 21f, white, true).apply {
             gravity = Gravity.CENTER
