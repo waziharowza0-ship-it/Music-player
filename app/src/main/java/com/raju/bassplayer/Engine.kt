@@ -159,7 +159,12 @@ RajuRenderersFactory.onSessionIdChanged = { sessionId ->
         player = ExoPlayer.Builder(
     app,
     RajuRenderersFactory(app, tenBandEq, audioLab)
-).build()
+)
+    .setAudioAttributes(
+        androidx.media3.common.AudioAttributes.DEFAULT,
+        true
+    )
+    .build()
 
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSessionIdChanged(
