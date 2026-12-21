@@ -77,7 +77,17 @@ private fun showCaptureError(message: String) {
             invalidate()
         }
     }
+fun restartCapture() {
+    if (!playing || sessionId <= 0) return
 
+    stopCapture()
+
+    postDelayed({
+        if (isAttachedToWindow && playing && sessionId > 0) {
+            startCapture(sessionId)
+        }
+    }, 500)
+}
     private fun startCapture(id: Int) {
         if (!playing || id <= 0) return
 
