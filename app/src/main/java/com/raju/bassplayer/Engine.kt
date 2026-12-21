@@ -180,6 +180,13 @@ audioLab.setMono(prefs.getBoolean("monoAudio", false))
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+				main.post {
+    Toast.makeText(
+        app,
+        "Player State: $isPlaying",
+        Toast.LENGTH_LONG
+    ).show()
+}
                 if (isPlaying && !gaplessEnabled) {
                     startFadeMonitor()
                 } else {
