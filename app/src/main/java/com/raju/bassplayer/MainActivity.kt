@@ -3081,42 +3081,43 @@ private var touchStartValue = 0f
         )
     }
 
+    
     override fun onTouchEvent(
         event: android.view.MotionEvent
     ): Boolean {
-        if (
-            event.action == android.view.MotionEvent.ACTION_DOWN ||
-            event.action == android.view.MotionEvent.ACTION_MOVE
-        ) {
-            val cx = width / 2f
-            val cy = height * 0.43f
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                touchStartY = event.y
+                touchStartValue = currentValue
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
 
-            var angle = Math.toDegrees(
-                kotlin.math.atan2(
-                    (event.y - cy).toDouble(),
-                    (event.x - cx).toDouble()
-                )
-            ).toFloat()
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val range = maxValue - minValue
+                val movement = (touchStartY - event.y) /
+                    dp(130).toFloat()
 
-            if (angle < -135f) angle += 360f
+                currentValue = (
+                    touchStartValue + movement * range
+                ).coerceIn(minValue, maxValue)
 
-            val fraction = (
-                (angle - 135f) / 270f
-            ).coerceIn(0f, 1f)
+                onChanged(currentValue)
+                invalidate()
+                return true
+            }
 
-            currentValue =
-                minValue + fraction * (maxValue - minValue)
+            android.view.MotionEvent.ACTION_UP -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick()
+                return true
+            }
 
-            onChanged(currentValue)
-            invalidate()
-            return true
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
         }
-
-        if (event.action == android.view.MotionEvent.ACTION_UP) {
-            performClick()
-            return true
-        }
-
         return true
     }
 
@@ -3221,44 +3222,51 @@ private inner class VerticalEqSlider(
         )
     }
 
+    
     override fun onTouchEvent(
-    event: android.view.MotionEvent
-): Boolean {
-    when (event.action) {
-        android.view.MotionEvent.ACTION_DOWN -> {
-            touchStartY = event.y
-            touchStartValue = currentValue
-            parent?.requestDisallowInterceptTouchEvent(true)
-            return true
+        event: android.view.MotionEvent
+    ): Boolean {
+        when (event.action) {
+            android.view.MotionEvent.ACTION_DOWN,
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val top = dp(18).toFloat()
+                val bottom = height - dp(35).toFloat()
+
+                val fraction = (
+                    (bottom - event.y) / (bottom - top)
+                ).coerceIn(0f, 1f)
+
+                currentValue = (
+                    minValue + fraction * (maxValue - minValue)
+                ).toInt().coerceIn(minValue, maxValue)
+
+                onChanged(currentValue)
+                invalidate()
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
+
+            android.view.MotionEvent.ACTION_UP -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                performClick()
+                return true
+            }
+
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
+            }
         }
-
-        android.view.MotionEvent.ACTION_MOVE -> {
-            val range = maxValue - minValue
-            val movement = (touchStartY - event.y) /
-                dp(130).toFloat()
-
-            currentValue = (
-                touchStartValue + movement * range
-            ).coerceIn(minValue, maxValue)
-
-            onChanged(currentValue)
-            invalidate()
-            return true
-        }
-
-        android.view.MotionEvent.ACTION_UP -> {
-            parent?.requestDisallowInterceptTouchEvent(false)
-            performClick()
-            return true
-        }
-
-        android.view.MotionEvent.ACTION_CANCEL -> {
-            parent?.requestDisallowInterceptTouchEvent(false)
-            return true
-        }
+        return true
     }
-    return true
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
 }
+
+
 private inner class ParametricGraphView(
     private val onBandSelected: (Int) -> Unit
 ) : View(this@MainActivity) {
