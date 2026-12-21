@@ -23,7 +23,18 @@ class LiveVisualizerView(context: Context) : View(context) {
     private var sessionId = 0
     private var activeSession = -1
     private var playing = false
-    private var style = 0
+    private var lastCaptureError: String? = null
+
+private fun showCaptureError(message: String) {
+    if (lastCaptureError == message) return
+    lastCaptureError = message
+
+    android.widget.Toast.makeText(
+        context,
+        message,
+        android.widget.Toast.LENGTH_LONG
+    ).show()
+}
 
     private val levels = FloatArray(64)
 
@@ -190,19 +201,24 @@ class LiveVisualizerView(context: Context) : View(context) {
 
             val status = capture.setEnabled(true)
 
-            if (status != Visualizer.SUCCESS || !capture.enabled) {
-                capture.release()
-                activeSession = -1
-                visualizer = null
-                return
-            }
+if (status != Visualizer.SUCCESS || !capture.enabled) {
+    showCaptureError("Visualizer চালু হয়নি। Status: $status")
+    capture.release()
+    activeSession = -1
+    visualizer = null
+    return
+}
 
-            visualizer = capture
-            activeSession = id
+visualizer = capture
+activeSession = id
+lastCaptureError = null
 
-        } catch (_: Exception) {
-            visualizer = null
-            activeSession = -1
+} catch (e: Exception) {
+    showCaptureError(
+        "Visualizer Error: ${e.javaClass.simpleName}: ${e.message}"
+    )
+    visualizer = null
+    activeSession = -1
         }
     }
 
