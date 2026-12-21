@@ -2010,6 +2010,11 @@ homeLiveVisualizer?.apply {
     setPlaying(Engine.isPlaying)
 }
 
+liveVisualizer?.apply {
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+}
+
 updateMiniGlow()
 }
 
