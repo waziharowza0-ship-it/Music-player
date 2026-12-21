@@ -4254,7 +4254,11 @@ nowPlayingVisualizer = LiveVisualizerView(this).apply {
     setPlaying(Engine.isPlaying)
     background = rounded(Color.rgb(10, 13, 30), 14)
 }
-
+Toast.makeText(
+    this,
+    "Session: ${Engine.audioSessionId()} | Playing: ${Engine.isPlaying}",
+    Toast.LENGTH_LONG
+).show()
 root.addView(
     nowPlayingVisualizer,
     lp(MATCH, dp(105), 10, 4)
