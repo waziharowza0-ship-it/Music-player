@@ -4423,6 +4423,7 @@ root.addView(
         detailPlay?.text =
             if (Engine.isPlaying) "Ⅱ" else "▶"
         largeDeck?.setPlaying(Engine.isPlaying)
+        nowPlayingVisualizer?.setPlaying(Engine.isPlaying)
         refreshHomePlayer()
     }
 
