@@ -4,9 +4,7 @@ package com.raju.bassplayer
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,13 +16,11 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import kotlin.math.PI
-import kotlin.math.sin
 
 class SplashActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var startupMusic: AudioTrack? = null
+    private var startupMusic: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -138,90 +134,21 @@ class SplashActivity : Activity() {
                 android.R.anim.fade_out
             )
             finish()
-        }, 3800)
+        }, 8500)
     }
 
     private fun playStartupMusic() {
         try {
-            val sampleRate = 22050
-            val notes = doubleArrayOf(
-                523.25, 659.25, 783.99, 659.25,
-                587.33, 698.46, 880.00, 783.99,
-                659.25, 783.99, 1046.50, 783.99,
-                659.25, 587.33, 523.25
+            startupMusic = MediaPlayer.create(
+                this,
+                R.raw.startup_music
             )
 
-            val noteDuration = 0.24
-            val gapDuration = 0.025
-            val totalDuration =
-                notes.size * (noteDuration + gapDuration)
-
-            val samples = (sampleRate * totalDuration).toInt()
-            val audioData = ShortArray(samples)
-
-            var position = 0
-
-            for (frequency in notes) {
-                val count = (sampleRate * noteDuration).toInt()
-
-                for (i in 0 until count) {
-                    if (position >= samples) break
-
-                    val t = i.toDouble() / sampleRate
-                    val progress = i.toDouble() / count
-
-                    val attack = (progress / 0.12).coerceIn(0.0, 1.0)
-                    val release =
-                        ((1.0 - progress) / 0.22).coerceIn(0.0, 1.0)
-
-                    val envelope = attack * release
-
-                    val fundamental =
-                        sin(2.0 * PI * frequency * t)
-
-                    val harmonic =
-                        0.22 * sin(2.0 * PI * frequency * 2.0 * t)
-
-                    val value =
-                        (fundamental + harmonic) *
-                        envelope * 6500.0
-
-                    audioData[position++] =
-                        value.toInt().coerceIn(-32768, 32767).toShort()
-                }
-
-                val gap = (sampleRate * gapDuration).toInt()
-                repeat(gap) {
-                    if (position < samples) {
-                        audioData[position++] = 0
-                    }
-                }
+            startupMusic?.apply {
+                isLooping = false
+                setVolume(0.85f, 0.85f)
+                start()
             }
-
-            val format = AudioFormat.Builder()
-                .setSampleRate(sampleRate)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .build()
-
-            val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
-
-            val track = AudioTrack(
-                attributes,
-                format,
-                audioData.size * 2,
-                AudioTrack.MODE_STATIC,
-                0
-            )
-
-            track.write(audioData, 0, audioData.size)
-            track.setVolume(0.35f)
-            track.play()
-
-            startupMusic = track
 
         } catch (_: Exception) {
             startupMusic = null
