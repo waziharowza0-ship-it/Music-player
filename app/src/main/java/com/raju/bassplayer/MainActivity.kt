@@ -4879,6 +4879,10 @@ nowPlayingVisualizer = null
                 detailPlay?.text =
                     if (Engine.isPlaying) "⏸" else "▶"
                 largeDeck?.setPlaying(Engine.isPlaying)
+                nowPlayingVisualizer?.apply {
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+}
             }
 
             // প্রতি ৫০০ মিলিসেকেন্ডে প্লেয়ার নতুন করে তৈরি করা যাবে না।
