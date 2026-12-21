@@ -1,3 +1,4 @@
+
 @file:androidx.annotation.OptIn(
     androidx.media3.common.util.UnstableApi::class
 )
@@ -21,7 +22,8 @@ class RajuRenderersFactory(
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean
     ): AudioSink {
-        return DefaultAudioSink.Builder(context)
+
+        val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(
                 enableAudioOutputPlaybackParams
@@ -33,5 +35,19 @@ class RajuRenderersFactory(
                 )
             )
             .build()
+
+        sink.setListener(object : AudioSink.Listener {
+            override fun onAudioSessionIdChanged(
+                audioSessionId: Int
+            ) {
+                onSessionIdChanged?.invoke(audioSessionId)
+            }
+        })
+
+        return sink
+    }
+
+    companion object {
+        var onSessionIdChanged: ((Int) -> Unit)? = null
     }
 }
