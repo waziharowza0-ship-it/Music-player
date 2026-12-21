@@ -1749,7 +1749,7 @@ private fun showRecentlyPlayed() {
                         .putInt("mini_animation_style", index)
                         .apply()
                     applyMiniDiscStyle()
-                    refreshHomePlayer()
+                    rebuildMiniPlayer()
                     showVisualization()
                     Toast.makeText(
                         this, "$name applied", Toast.LENGTH_SHORT
@@ -1969,7 +1969,20 @@ Engine.currentTrack()?.let { track ->
 
     return card
  }
-        
+        private fun rebuildMiniPlayer() {
+    if (!::root.isInitialized) return
+
+    miniPlayerCard?.let {
+        root.removeView(it)
+    }
+
+    root.addView(
+        buildPlayer(),
+        lp(MATCH, WRAP, 10)
+    )
+
+    refreshHomePlayer()
+}
 private fun refreshHomePlayer() {
     if (!::root.isInitialized || root.childCount < 3) return
 
