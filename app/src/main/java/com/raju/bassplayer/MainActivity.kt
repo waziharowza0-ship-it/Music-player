@@ -1534,23 +1534,26 @@ private fun showRecentlyPlayed() {
 
         val liveMode = prefs.getBoolean("live_visualization_mode", false)
         val selectedLiveStyle = prefs.getInt("live_visualizer_style", 0)
-            .coerceIn(0, 11)
+    .coerceIn(0, 15)
 
-        val liveStyles = listOf(
-            "Circular Spectrum",
-            "Equalizer Bars",
-            "Mirror Spectrum",
-            "Waveform",
-            "Radial Energy",
-            "Neon Rings",
-            "Particle Orbit",
-            "Spectrum Glow",
-            "Dual Wave",
-            "Laser Lines",
-            "Star Burst",
-            "Pulse Rings"
-        )
-
+val liveStyles = listOf(
+    "Circular Spectrum",
+    "Equalizer Bars",
+    "Mirror Spectrum",
+    "Waveform",
+    "Radial Energy",
+    "Neon Rings",
+    "Particle Orbit",
+    "Spectrum Glow",
+    "Dual Wave",
+    "Laser Lines",
+    "Star Burst",
+    "Pulse Rings",
+    "Neon Tunnel",
+    "Hypnotic Spiral",
+    "Infinity Mirror",
+    "Fractal Mandala"
+)
         val col = column()
 
         col.addView(
