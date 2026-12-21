@@ -4836,6 +4836,8 @@ private fun showPlaybackControls() {
     }
 
     private fun closeNowPlaying() {
+        nowPlayingVisualizer?.setPlaying(false)
+nowPlayingVisualizer = null
         largeDeck?.setPlaying(false)
         largeDeck = null
         if (!goBackToPreviousScreen()) {
