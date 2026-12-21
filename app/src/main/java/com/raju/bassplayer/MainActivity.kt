@@ -4890,6 +4890,7 @@ nowPlayingVisualizer = null
         } else {
             detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
             largeDeck?.setPlaying(Engine.isPlaying)
+            nowPlayingVisualizer?.setPlaying(Engine.isPlaying)
         }
     }
 }
