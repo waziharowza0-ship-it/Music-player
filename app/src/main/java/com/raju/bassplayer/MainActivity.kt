@@ -4899,9 +4899,15 @@ nowPlayingVisualizer = null
         if (track != null && displayedUri != track.uri.toString()) {
             openNowPlaying()
         } else {
-            detailPlay?.text = if (Engine.isPlaying) "Ⅱ" else "▶"
-            largeDeck?.setPlaying(Engine.isPlaying)
-            nowPlayingVisualizer?.setPlaying(Engine.isPlaying)
+            detailPlay?.text =
+    if (Engine.isPlaying) "Ⅱ" else "▶"
+
+largeDeck?.setPlaying(Engine.isPlaying)
+
+nowPlayingVisualizer?.apply {
+    setAudioSessionId(Engine.audioSessionId())
+    setPlaying(Engine.isPlaying)
+}
         }
     }
 }
