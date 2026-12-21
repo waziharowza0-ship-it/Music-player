@@ -142,6 +142,20 @@ object Engine {
 audioLab.setBalance(prefs.getFloat("audioBalance", 0f))
 audioLab.setStereoWidth(prefs.getFloat("stereoWidth", 1f))
 audioLab.setMono(prefs.getBoolean("monoAudio", false))
+RajuRenderersFactory.onSessionIdChanged = { sessionId ->
+    outputAudioSessionId = sessionId
+
+    main.post {
+        attachEffects(sessionId)
+        notifyChanged()
+
+        Toast.makeText(
+            app,
+            "Audio Session ID: $sessionId",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
         player = ExoPlayer.Builder(
     app,
     RajuRenderersFactory(app, tenBandEq, audioLab)
