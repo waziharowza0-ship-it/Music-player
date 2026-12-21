@@ -23,6 +23,7 @@ class LiveVisualizerView(context: Context) : View(context) {
     private var sessionId = 0
     private var activeSession = -1
     private var playing = false
+    private var style = 0
     private var lastCaptureError: String? = null
 
 private fun showCaptureError(message: String) {
