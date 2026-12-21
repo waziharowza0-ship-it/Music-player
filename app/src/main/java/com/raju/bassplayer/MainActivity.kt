@@ -110,6 +110,7 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
     private var largeDeck: DeckAnimationView? = null
     private var liveVisualizer: LiveVisualizerView? = null
     private var homeLiveVisualizer: LiveVisualizerView? = null
+    private var nowPlayingVisualizer: LiveVisualizerView? = null
     private var miniDeck: DeckAnimationView? = null
     private var miniDiscContainer: FrameLayout? = null
     private var miniDisplayedUri: String? = null
