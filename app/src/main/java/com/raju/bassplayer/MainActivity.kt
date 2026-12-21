@@ -281,6 +281,7 @@ private val lrcPickerLauncher =
         largeDeck?.setPlaying(false)
         miniDeck?.setPlaying(false)
         homeLiveVisualizer?.setPlaying(false)
+        nowPlayingVisualizer?.setPlaying(false)
         largeDeck = null
         miniDeck = null
         homeLiveVisualizer = null
