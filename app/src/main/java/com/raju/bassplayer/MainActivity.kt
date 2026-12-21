@@ -2017,7 +2017,9 @@ private fun refreshHomePlayer() {
             }
         }
     }
-
+homeLiveVisualizer?.restartCapture()
+liveVisualizer?.restartCapture()
+nowPlayingVisualizer?.restartCapture()
         miniDeck?.setPlaying(Engine.isPlaying)
 
 homeLiveVisualizer?.apply {
