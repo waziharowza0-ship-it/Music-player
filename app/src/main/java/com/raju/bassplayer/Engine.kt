@@ -153,6 +153,7 @@ audioLab.setMono(prefs.getBoolean("monoAudio", false))
                 audioSessionId: Int
             ) {
                 outputAudioSessionId = audioSessionId
+				android.util.Log.d("RAJU_AUDIO", "Audio Session ID = $audioSessionId")
                 attachEffects(audioSessionId)
                 notifyChanged()
             }
