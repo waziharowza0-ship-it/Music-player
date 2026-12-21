@@ -1811,7 +1811,7 @@ val liveStyles = listOf(
 
         homeLiveVisualizer = LiveVisualizerView(this).apply {
             setStyle(
-                prefs.getInt("live_visualizer_style", 0).coerceIn(0, 11)
+                prefs.getInt("live_visualizer_style", 0).coerceIn(0, 15)
             )
             setAudioSessionId(Engine.audioSessionId())
             setPlaying(Engine.isPlaying)
@@ -4262,7 +4262,7 @@ private fun nowPlayingView(track: Track): View {
         }
     }
 nowPlayingVisualizer = LiveVisualizerView(this).apply {
-    setStyle(prefs.getInt("live_visualizer_style", 0).coerceIn(0, 11))
+    setStyle(prefs.getInt("live_visualizer_style", 0).coerceIn(0, 15))
     setAudioSessionId(Engine.audioSessionId())
     setPlaying(Engine.isPlaying)
     background = rounded(Color.rgb(10, 13, 30), 14)
