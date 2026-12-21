@@ -4850,6 +4850,7 @@ nowPlayingVisualizer = null
         miniDeck?.invalidate()
         liveVisualizer?.invalidate()
         homeLiveVisualizer?.invalidate()
+        nowPlayingVisualizer?.invalidate()
     }
 
 
