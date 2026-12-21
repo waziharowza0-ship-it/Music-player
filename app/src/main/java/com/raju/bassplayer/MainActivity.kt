@@ -4898,6 +4898,7 @@ nowPlayingVisualizer = null
 
         if (track != null && displayedUri != track.uri.toString()) {
             openNowPlaying()
+            nowPlayingVisualizer?.restartCapture()
         } else {
             detailPlay?.text =
     if (Engine.isPlaying) "Ⅱ" else "▶"
