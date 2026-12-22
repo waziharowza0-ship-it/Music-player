@@ -370,17 +370,17 @@ private val lrcPickerLauncher =
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        header.addView(
-            label("MUSIC PLAYER", 23f, skin.text, true),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
+        
+header.addView(
+    label("RAJU MUSIC PLAYER", 23f, skin.text, true),
+    LinearLayout.LayoutParams(0, WRAP, 1f)
+)
 
-        header.addView(
-            button("☷ CONTROL CENTER") {
-                showSettingsMenu()
-            }
-        )
-
+header.addView(
+    button("⚙ SETTINGS") {
+        showSettingsMenu()
+    }
+)
         root.addView(header, lp(MATCH, WRAP, 0, 12))
 
         content = FrameLayout(this)
