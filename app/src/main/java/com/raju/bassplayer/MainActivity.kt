@@ -145,10 +145,39 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
 
     private val listener: () -> Unit = { refresh() }
 
-    private val permissionLauncher =
-        registerForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()
-        ) { scan() }
+    private var pendingVisualizerStyle = -1
+
+private val permissionLauncher =
+    registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        scan()
+    }
+
+private val visualizerPermissionLauncher =
+    registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+
+        val selectedStyle = pendingVisualizerStyle
+        pendingVisualizerStyle = -1
+
+        if (granted && selectedStyle in 0..15) {
+            prefs.edit()
+                .putInt("live_visualizer_style", selectedStyle)
+                .putBoolean("live_visualization_mode", true)
+                .apply()
+
+            refreshHomePlayer()
+            showVisualization()
+        } else {
+            Toast.makeText(
+                this,
+                "Microphone permission is needed for Live Visualizer",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
         private val deleteSongLauncher =
     registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -315,84 +344,58 @@ private val lrcPickerLauncher =
             else -> super.onBackPressed()
         }
     }
+private fun requestLiveVisualizer(style: Int) {
+    if (ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    ) {
+        prefs.edit()
+            .putInt("live_visualizer_style", style)
+            .putBoolean("live_visualization_mode", true)
+            .apply()
 
+        refreshHomePlayer()
+        showVisualization()
+    } else {
+        pendingVisualizerStyle = style
+
+        visualizerPermissionLauncher.launch(
+            Manifest.permission.RECORD_AUDIO
+        )
+    }
+}
     private fun askPermissions() {
-        val permissions = mutableListOf<String>()
+    val permissions = mutableListOf<String>()
 
+    permissions.add(
+        if (Build.VERSION.SDK_INT >= 33)
+            Manifest.permission.READ_MEDIA_AUDIO
+        else
+            Manifest.permission.READ_EXTERNAL_STORAGE
+    )
+
+    if (Build.VERSION.SDK_INT >= 33) {
         permissions.add(
-            if (Build.VERSION.SDK_INT >= 33)
-                Manifest.permission.READ_MEDIA_AUDIO
-            else Manifest.permission.READ_EXTERNAL_STORAGE
+            Manifest.permission.POST_NOTIFICATIONS
         )
-
-        permissions.add(Manifest.permission.RECORD_AUDIO)
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-
-        val missing = permissions.filter {
-            ContextCompat.checkSelfPermission(this, it) !=
-                PackageManager.PERMISSION_GRANTED
-        }
-
-        if (missing.isEmpty()) {
-            scan()
-        } else {
-            permissionLauncher.launch(missing.toTypedArray())
-        }
     }
 
-    private fun scan() {
-        Engine.scan {
-            if (!showingNowPlaying) {
-                if (showingLibrary) showLibrary()
-                else showTab(tab)
-            }
-
-            if (it == 0) {
-                Toast.makeText(
-                    this, "No songs found", Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
+    val missing = permissions.filter {
+        ContextCompat.checkSelfPermission(
+            this,
+            it
+        ) != PackageManager.PERMISSION_GRANTED
     }
 
-    private fun buildUi() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(skin.bg)
-            setPadding(dp(14), dp(16), dp(14), dp(12))
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        
-header.addView(
-    label("RAJU MUSIC PLAYER", 23f, skin.text, true),
-    LinearLayout.LayoutParams(0, WRAP, 1f)
-)
-
-header.addView(
-    button("⚙ SETTINGS") {
-        showSettingsMenu()
-    }
-)
-        root.addView(header, lp(MATCH, WRAP, 0, 12))
-
-        content = FrameLayout(this)
-        root.addView(
-                        content,
-            LinearLayout.LayoutParams(MATCH, 0, 1f)
+    if (missing.isEmpty()) {
+        scan()
+    } else {
+        permissionLauncher.launch(
+            missing.toTypedArray()
         )
-
-        root.addView(buildPlayer(), lp(MATCH, WRAP, 10))
-        setContentView(root)
     }
-
+}
     private fun showSettingsMenu() {
     val sections = listOf(
         Triple("♫  AUDIO & SOUND", "Equalizer, Bass Boost, 3D Virtualizer", 0),
@@ -1651,6 +1654,8 @@ private fun showRecentlyPlayed() {
             }
 
             card.setOnClickListener {
+    requestLiveVisualizer(index)
+}
                 prefs.edit()
                     .putInt("live_visualizer_style", index)
                     .putBoolean("live_visualization_mode", true)
