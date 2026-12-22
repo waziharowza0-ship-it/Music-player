@@ -56,9 +56,21 @@ class LiveVisualizerView(context: Context) : View(context) {
             }
         } else {
             stopCapture()
-            synchronized(lock) { levels.fill(0f) }
+            synchronized(lock) {
+                levels.fill(0f)
+            }
         }
         invalidate()
+    }
+
+    // MainActivity থেকে capture নতুন করে চালু করার জন্য।
+    fun restartCapture() {
+        if (playing && sessionId > 0) {
+            startCapture()
+        } else {
+            stopCapture()
+            invalidate()
+        }
     }
 
     private fun startCapture() {
@@ -67,27 +79,37 @@ class LiveVisualizerView(context: Context) : View(context) {
 
         try {
             val v = Visualizer(sessionId)
+
             v.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
+
                     override fun onWaveFormDataCapture(
                         visualizer: Visualizer?,
                         waveform: ByteArray?,
                         samplingRate: Int
                     ) {
                         if (waveform == null) return
+
                         synchronized(lock) {
                             val step = maxOf(1, waveform.size / 64)
+
                             for (i in 0 until 64) {
-                                val p = minOf(i * step, waveform.lastIndex)
+                                val p = minOf(
+                                    i * step,
+                                    waveform.lastIndex
+                                )
+
                                 val value = abs(
                                     (waveform[p].toInt() and 255) - 128
                                 ) / 128f
+
                                 levels[i] = maxOf(
                                     levels[i] * 0.45f,
                                     value
                                 )
                             }
                         }
+
                         postInvalidate()
                     }
 
@@ -97,21 +119,29 @@ class LiveVisualizerView(context: Context) : View(context) {
                         samplingRate: Int
                     ) {
                         if (fft == null || fft.size < 8) return
+
                         synchronized(lock) {
                             for (i in 0 until 64) {
                                 val index = 2 + i * 2
                                 if (index + 1 >= fft.size) break
+
                                 val real = fft[index].toInt()
                                 val imag = fft[index + 1].toInt()
+
                                 val magnitude = sqrt(
                                     (real * real + imag * imag).toFloat()
                                 )
-                                val value = (magnitude / 28f).coerceIn(0f, 1f)
+
+                                val value = (magnitude / 28f)
+                                    .coerceIn(0f, 1f)
+
                                 levels[i] = (
-                                    levels[i] * 0.3f + value * 0.7f
-                                ).coerceIn(0f, 1f)
+                                    levels[i] * 0.3f +
+                                        value * 0.7f
+                                    ).coerceIn(0f, 1f)
                             }
                         }
+
                         postInvalidate()
                     }
                 },
@@ -119,12 +149,14 @@ class LiveVisualizerView(context: Context) : View(context) {
                 true,
                 true
             )
+
             if (v.setEnabled(true) == Visualizer.SUCCESS) {
                 visualizer = v
                 activeSession = sessionId
             } else {
                 v.release()
             }
+
         } catch (_: Exception) {
             visualizer = null
             activeSession = -1
@@ -137,6 +169,7 @@ class LiveVisualizerView(context: Context) : View(context) {
             visualizer?.release()
         } catch (_: Exception) {
         }
+
         visualizer = null
         activeSession = -1
     }
@@ -186,14 +219,20 @@ class LiveVisualizerView(context: Context) : View(context) {
         stroke: Float = 2f
     ) {
         val path = Path()
+
         for (i in 0..sides) {
-            val a = (i * 2f * PI / sides +
-                rotation * PI / 180f).toFloat()
+            val a = (
+                i * 2f * PI / sides +
+                    rotation * PI / 180f
+                ).toFloat()
+
             val px = x + cos(a) * r
             val py = y + sin(a) * r
+
             if (i == 0) path.moveTo(px, py)
             else path.lineTo(px, py)
         }
+
         paint.color = col
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = stroke
@@ -202,7 +241,13 @@ class LiveVisualizerView(context: Context) : View(context) {
         paint.clearShadowLayer()
     }
 
-    private fun dot(c: Canvas, x: Float, y: Float, r: Float, col: Int) {
+    private fun dot(
+        c: Canvas,
+        x: Float,
+        y: Float,
+        r: Float,
+        col: Int
+    ) {
         paint.color = col
         paint.style = Paint.Style.FILL
         paint.setShadowLayer(r * 3f, 0f, 0f, col)
@@ -222,17 +267,24 @@ class LiveVisualizerView(context: Context) : View(context) {
     ) {
         for (arm in 0 until arms) {
             val path = Path()
+
             for (i in 0..100) {
                 val t = i / 100f
+
                 val a = t * turns * 2f * PI.toFloat() +
-                    arm * 2f * PI.toFloat() / arms + rotation
+                    arm * 2f * PI.toFloat() / arms +
+                    rotation
+
                 val level = audioAt(i + arm * 7)
                 val r = t * radius * (0.45f + level * 0.65f)
+
                 val px = cx + cos(a) * r
                 val py = cy + sin(a) * r
+
                 if (i == 0) path.moveTo(px, py)
                 else path.lineTo(px, py)
             }
+
             paint.color = color(arm)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2f + audio * 1.5f
@@ -243,7 +295,9 @@ class LiveVisualizerView(context: Context) : View(context) {
     }
 
     private fun audioAt(i: Int): Float {
-        return synchronized(lock) { levels[i.mod(64)] }
+        return synchronized(lock) {
+            levels[i.mod(64)]
+        }
     }
 
     private fun radial(
@@ -257,8 +311,10 @@ class LiveVisualizerView(context: Context) : View(context) {
         for (i in 0 until bars) {
             val a = (i * 2f * PI / bars + rotation).toFloat()
             val level = audioAt(i)
+
             val inner = radius * 0.48f
             val outer = inner + 5f + level * radius * 0.75f
+
             drawLine(
                 c,
                 cx + cos(a) * inner,
@@ -282,8 +338,11 @@ class LiveVisualizerView(context: Context) : View(context) {
         for (i in 0 until 32) {
             val t = (i / 32f + phase * speed) % 1f
             val r = 5f + t * radius * 1.75f
+
             polygon(
-                c, cx, cy,
+                c,
+                cx,
+                cy,
                 r + audioAt(i * 2) * 12f,
                 sides,
                 phase * 18f + i * 5f,
@@ -302,31 +361,59 @@ class LiveVisualizerView(context: Context) : View(context) {
     ) {
         val points = ArrayList<Pair<Float, Float>>()
         val a = rotation * PI.toFloat() / 180f
+
         for (i in 0 until 8) {
             val x = if (i and 1 == 0) -1f else 1f
             val y = if (i and 2 == 0) -1f else 1f
             val z = if (i and 4 == 0) -1f else 1f
+
             val rx = x * cos(a) - z * sin(a)
             val rz = x * sin(a) + z * cos(a)
             val py = y * 0.82f - rz * 0.57f
             val depth = y * 0.57f + rz * 0.82f
             val scale = 2.5f / (2.5f + depth * 0.35f)
+
             points.add(
-                Pair(cx + rx * size * scale, cy + py * size * scale)
+                Pair(
+                    cx + rx * size * scale,
+                    cy + py * size * scale
+                )
             )
         }
+
         val edges = arrayOf(
-            intArrayOf(0,1), intArrayOf(0,2), intArrayOf(0,4),
-            intArrayOf(1,3), intArrayOf(1,5), intArrayOf(2,3),
-            intArrayOf(2,6), intArrayOf(3,7), intArrayOf(4,5),
-            intArrayOf(4,6), intArrayOf(5,7), intArrayOf(6,7)
+            intArrayOf(0, 1),
+            intArrayOf(0, 2),
+            intArrayOf(0, 4),
+            intArrayOf(1, 3),
+            intArrayOf(1, 5),
+            intArrayOf(2, 3),
+            intArrayOf(2, 6),
+            intArrayOf(3, 7),
+            intArrayOf(4, 5),
+            intArrayOf(4, 6),
+            intArrayOf(5, 7),
+            intArrayOf(6, 7)
         )
+
         for (i in edges.indices) {
             val p = points[edges[i][0]]
             val q = points[edges[i][1]]
-            drawLine(c, p.first, p.second, q.first, q.second, color(i), 2.5f)
+
+            drawLine(
+                c,
+                p.first,
+                p.second,
+                q.first,
+                q.second,
+                color(i),
+                2.5f
+            )
         }
-        points.forEach { dot(c, it.first, it.second, 3f, colors[0]) }
+
+        points.forEach {
+            dot(c, it.first, it.second, 3f, colors[0])
+        }
     }
 
     private fun wave(
@@ -338,15 +425,19 @@ class LiveVisualizerView(context: Context) : View(context) {
         offset: Float
     ) {
         val path = Path()
+
         for (i in 0 until 128) {
             val x = width * i / 127f
             val level = audioAt(i / 2)
+
             val y = cy +
                 sin(i * 0.15f + phase + offset) * radius * 0.18f -
                 level * radius * 0.7f
+
             if (i == 0) path.moveTo(x, y)
             else path.lineTo(x, y)
         }
+
         paint.color = col
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 2.5f
@@ -357,24 +448,44 @@ class LiveVisualizerView(context: Context) : View(context) {
 
     private fun drawBackground(c: Canvas) {
         c.drawColor(Color.rgb(2, 4, 16))
+
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 1f
         paint.color = Color.argb(24, 20, 160, 255)
+
         for (x in 0..width step 30) {
-            c.drawLine(x.toFloat(), 0f, x.toFloat(), height.toFloat(), paint)
+            c.drawLine(
+                x.toFloat(),
+                0f,
+                x.toFloat(),
+                height.toFloat(),
+                paint
+            )
         }
+
         for (y in 0..height step 30) {
-            c.drawLine(0f, y.toFloat(), width.toFloat(), y.toFloat(), paint)
+            c.drawLine(
+                0f,
+                y.toFloat(),
+                width.toFloat(),
+                y.toFloat(),
+                paint
+            )
         }
+
         paint.color = Color.argb(22, 170, 40, 255)
+
         c.drawCircle(
-            width / 2f, height / 2f,
-            minOf(width, height) * 0.42f, paint
+            width / 2f,
+            height / 2f,
+            minOf(width, height) * 0.42f,
+            paint
         )
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+
         if (width <= 0 || height <= 0) return
 
         drawBackground(canvas)
@@ -382,6 +493,7 @@ class LiveVisualizerView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         val radius = minOf(width, height) * 0.43f
+
         val energy = synchronized(lock) {
             levels.average().toFloat()
         }
@@ -394,39 +506,75 @@ class LiveVisualizerView(context: Context) : View(context) {
         when (style) {
             0 -> {
                 radial(canvas, cx, cy, radius, phase * 0.1f)
+
                 for (i in 0..5) {
-                    glow(canvas, cx, cy, radius * (0.2f + i * 0.12f),
-                        color(i), 1.5f)
+                    glow(
+                        canvas,
+                        cx,
+                        cy,
+                        radius * (0.2f + i * 0.12f),
+                        color(i),
+                        1.5f
+                    )
                 }
             }
 
             1 -> {
                 for (i in 0 until 12) {
-                    polygon(canvas, cx, cy,
+                    polygon(
+                        canvas,
+                        cx,
+                        cy,
                         radius * (0.18f + i * 0.065f),
                         6 + i % 3,
-                        phase * if (i % 2 == 0) 1f else -1f,
-                        color(i), 2f)
+                        phase * (if (i % 2 == 0) 1f else -1f),
+                        color(i),
+                        2f
+                    )
                 }
-                radial(canvas, cx, cy, radius * 0.7f, -phase * 0.1f)
+
+                radial(
+                    canvas,
+                    cx,
+                    cy,
+                    radius * 0.7f,
+                    -phase * 0.1f
+                )
             }
 
             2 -> {
                 val gap = width / 64f
+
                 for (i in 0 until 64) {
                     val h = 5f + audioAt(i) * height * 0.72f
                     val x = i * gap
+
                     paint.color = color(i)
                     paint.style = Paint.Style.FILL
                     paint.setShadowLayer(8f, 0f, 0f, paint.color)
+
                     canvas.drawRoundRect(
-                        x, cy - h, x + gap * 0.65f, cy + h,
-                        gap * 0.25f, gap * 0.25f, paint
+                        x,
+                        cy - h,
+                        x + gap * 0.65f,
+                        cy + h,
+                        gap * 0.25f,
+                        gap * 0.25f,
+                        paint
                     )
+
                     paint.clearShadowLayer()
                 }
-                drawLine(canvas, 0f, cy, width.toFloat(), cy,
-                    Color.WHITE, 1f)
+
+                drawLine(
+                    canvas,
+                    0f,
+                    cy,
+                    width.toFloat(),
+                    cy,
+                    Color.WHITE,
+                    1f
+                )
             }
 
             3 -> {
@@ -435,51 +583,97 @@ class LiveVisualizerView(context: Context) : View(context) {
                 wave(canvas, cx, cy, radius * 0.7f, colors[2], 1.5f)
             }
 
-            4 -> spiral(canvas, cx, cy, radius, 10, 4f,
-                energy, phase * 0.04f)
+            4 -> {
+                spiral(
+                    canvas, cx, cy, radius,
+                    10, 4f, energy, phase * 0.04f
+                )
+            }
 
             5 -> {
                 for (i in 0 until 220) {
-                    val a = i * 2.399f + phase * (if (i % 2 == 0) 1f else -1f)
+                    val a = i * 2.399f +
+                        phase * (if (i % 2 == 0) 1f else -1f)
+
                     val level = audioAt(i)
                     val r = radius * (0.12f + (i % 60) / 60f) +
                         level * 20f
-                    dot(canvas, cx + cos(a) * r, cy + sin(a) * r,
-                        1.2f + level * 3f, color(i))
+
+                    dot(
+                        canvas,
+                        cx + cos(a) * r,
+                        cy + sin(a) * r,
+                        1.2f + level * 3f,
+                        color(i)
+                    )
                 }
-                glow(canvas, cx, cy, 12f + energy * 25f, Color.WHITE, 3f)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    12f + energy * 25f,
+                    Color.WHITE,
+                    3f
+                )
             }
 
             6 -> {
                 tunnel(canvas, cx, cy, radius, 3, 0.04f)
+
                 for (i in 0..3) {
-                    polygon(canvas, cx, cy, radius * (0.3f + i * 0.16f),
-                        3, phase * 1.5f + i * 60f, color(i), 2.5f)
+                    polygon(
+                        canvas,
+                        cx,
+                        cy,
+                        radius * (0.3f + i * 0.16f),
+                        3,
+                        phase * 1.5f + i * 60f,
+                        color(i),
+                        2.5f
+                    )
                 }
             }
 
             7 -> {
                 cube(canvas, cx, cy, radius * 0.75f, phase * 1.5f)
                 cube(canvas, cx, cy, radius * 0.4f, -phase * 2f)
-                glow(canvas, cx, cy, 9f + energy * 20f, Color.WHITE)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    9f + energy * 20f,
+                    Color.WHITE
+                )
             }
 
             8 -> {
                 for (i in 0 until 18) {
                     val save = canvas.save()
-                    canvas.rotate(i * 10f + phase * if (i % 2 == 0) 1f else -1f,
-                        cx, cy)
+
+                    canvas.rotate(
+                        i * 10f +
+                            phase * (if (i % 2 == 0) 1f else -1f),
+                        cx,
+                        cy
+                    )
+
                     paint.color = color(i)
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = 2f
                     paint.setShadowLayer(8f, 0f, 0f, paint.color)
+
                     canvas.drawOval(
-                        RectF(cx - radius * 0.8f,
+                        RectF(
+                            cx - radius * 0.8f,
                             cy - radius * (0.12f + i * 0.018f),
                             cx + radius * 0.8f,
-                            cy + radius * (0.12f + i * 0.018f)),
+                            cy + radius * (0.12f + i * 0.018f)
+                        ),
                         paint
                     )
+
                     paint.clearShadowLayer()
                     canvas.restoreToCount(save)
                 }
@@ -491,102 +685,262 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val level = audioAt(i)
                     val inner = radius * 0.12f
                     val outer = radius * (0.35f + level * 0.75f)
-                    drawLine(canvas,
-                        cx + cos(a) * inner, cy + sin(a) * inner,
+
+                    drawLine(
+                        canvas,
+                        cx + cos(a) * inner,
+                        cy + sin(a) * inner,
                         cx + cos(a + phase * 0.01f) * outer,
                         cy + sin(a + phase * 0.01f) * outer,
-                        color(i), 1.5f + level * 2f)
+                        color(i),
+                        1.5f + level * 2f
+                    )
                 }
-                glow(canvas, cx, cy, 15f + energy * 25f, Color.WHITE, 3f)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    15f + energy * 25f,
+                    Color.WHITE,
+                    3f
+                )
             }
 
             10 -> {
                 val horizon = cy * 0.65f
+
                 for (i in 0..18) {
                     val x = i * width / 18f
-                    drawLine(canvas, cx, horizon, x, height.toFloat(),
-                        color(i), 1.5f)
+
+                    drawLine(
+                        canvas,
+                        cx,
+                        horizon,
+                        x,
+                        height.toFloat(),
+                        color(i),
+                        1.5f
+                    )
                 }
+
                 for (i in 0..20) {
                     val p = (i / 20f + phase * 0.006f) % 1f
                     val y = horizon + p * p * (height - horizon)
-                    drawLine(canvas, 0f, y, width.toFloat(), y,
-                        color(i + 2), 1.5f)
+
+                    drawLine(
+                        canvas,
+                        0f,
+                        y,
+                        width.toFloat(),
+                        y,
+                        color(i + 2),
+                        1.5f
+                    )
                 }
-                wave(canvas, cx, horizon, radius * 0.7f, colors[0], 0f)
+
+                wave(
+                    canvas,
+                    cx,
+                    horizon,
+                    radius * 0.7f,
+                    colors[0],
+                    0f
+                )
             }
 
             11 -> {
                 for (layer in 0 until 10) {
                     val r = radius * (0.12f + layer * 0.085f)
+
                     for (i in 0 until 24) {
                         val a = i * 2f * PI.toFloat() / 24f +
-                            phase * 0.01f * if (layer % 2 == 0) 1f else -1f
+                            phase * 0.01f *
+                            (if (layer % 2 == 0) 1f else -1f)
+
                         val level = audioAt(i + layer)
                         val x = cx + cos(a) * (r + level * 15f)
                         val y = cy + sin(a) * (r + level * 15f)
-                        drawLine(canvas, cx, cy, x, y, color(i + layer), 0.8f)
-                        dot(canvas, x, y, 2f + level * 2f, color(i))
+
+                        drawLine(
+                            canvas,
+                            cx,
+                            cy,
+                            x,
+                            y,
+                            color(i + layer),
+                            0.8f
+                        )
+
+                        dot(
+                            canvas,
+                            x,
+                            y,
+                            2f + level * 2f,
+                            color(i)
+                        )
                     }
+
                     glow(canvas, cx, cy, r, color(layer), 1.2f)
                 }
             }
 
             12 -> {
                 tunnel(canvas, cx, cy, radius * 1.1f, 8, 0.07f)
+
                 for (i in 0 until 40) {
-                    val a = i * 2f * PI.toFloat() / 40f + phase * 0.02f
+                    val a = i * 2f * PI.toFloat() / 40f +
+                        phase * 0.02f
+
                     val r = radius * (0.2f + audioAt(i) * 0.9f)
-                    drawLine(canvas, cx, cy,
-                        cx + cos(a) * r, cy + sin(a) * r,
-                        color(i), 1.5f)
+
+                    drawLine(
+                        canvas,
+                        cx,
+                        cy,
+                        cx + cos(a) * r,
+                        cy + sin(a) * r,
+                        color(i),
+                        1.5f
+                    )
                 }
-                glow(canvas, cx, cy, 8f + energy * 20f, Color.WHITE)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    8f + energy * 20f,
+                    Color.WHITE
+                )
             }
 
+            // 13 - 3D Wormhole
             13 -> {
                 for (sector in 0 until 12) {
                     val save = canvas.save()
-                    canvas.rotate(sector * 30f + phase * 0.35f, cx, cy)
-                    spiral(canvas, cx, cy, radius * 0.95f, 2, 3.5f,
-                        energy, phase * 0.02f)
-                    polygon(canvas, cx, cy, radius * 0.7f,
-                        4, phase * 0.4f, color(sector), 1.5f)
+
+                    canvas.rotate(
+                        sector * 30f + phase * 0.35f,
+                        cx,
+                        cy
+                    )
+
+                    spiral(
+                        canvas,
+                        cx,
+                        cy,
+                        radius * 0.95f,
+                        2,
+                        3.5f,
+                        energy,
+                        phase * 0.02f
+                    )
+
+                    polygon(
+                        canvas,
+                        cx,
+                        cy,
+                        radius * 0.7f,
+                        4,
+                        phase * 0.4f,
+                        color(sector),
+                        1.5f
+                    )
+
                     canvas.restoreToCount(save)
                 }
-                glow(canvas, cx, cy, 10f + energy * 20f, Color.WHITE)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    10f + energy * 20f,
+                    Color.WHITE
+                )
             }
 
+            // 14 - Quantum Kaleidoscope
             14 -> {
-                spiral(canvas, cx, cy, radius * 1.05f, 16, 7f,
-                    energy, phase * 0.05f)
+                spiral(
+                    canvas,
+                    cx,
+                    cy,
+                    radius * 1.05f,
+                    16,
+                    7f,
+                    energy,
+                    phase * 0.05f
+                )
+
                 for (i in 0 until 24) {
                     val p = (i / 24f + phase * 0.006f) % 1f
-                    polygon(canvas, cx, cy, p * radius * 1.6f,
-                        4, phase * 0.4f + i * 8f, color(i), 1.5f)
+
+                    polygon(
+                        canvas,
+                        cx,
+                        cy,
+                        p * radius * 1.6f,
+                        4,
+                        phase * 0.4f + i * 8f,
+                        color(i),
+                        1.5f
+                    )
                 }
-                glow(canvas, cx, cy, 8f + energy * 25f, Color.WHITE)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    8f + energy * 25f,
+                    Color.WHITE
+                )
             }
 
+            // 15 - Plasma Vortex
             15 -> {
                 for (layer in 0 until 12) {
                     val r = radius * (0.1f + layer * 0.075f)
-                    polygon(canvas, cx, cy, r, 8,
-                        phase * if (layer % 2 == 0) 0.5f else -0.4f,
-                        color(layer), 1.8f)
+
+                    polygon(
+                        canvas,
+                        cx,
+                        cy,
+                        r,
+                        8,
+                        phase * (
+                            if (layer % 2 == 0) 0.5f else -0.4f
+                        ),
+                        color(layer),
+                        1.8f
+                    )
+
                     for (i in 0 until 32) {
                         val a = i * 2f * PI.toFloat() / 32f +
                             phase * 0.01f
+
                         val level = audioAt(i + layer * 3)
                         val x = cx + cos(a) * (r + level * 20f)
                         val y = cy + sin(a) * (r + level * 20f)
-                        drawLine(canvas, x, y,
+
+                        drawLine(
+                            canvas,
+                            x,
+                            y,
                             cx + cos(a + 0.2f) * r * 0.6f,
                             cy + sin(a + 0.2f) * r * 0.6f,
-                            color(i + layer), 1.2f)
+                            color(i + layer),
+                            1.2f
+                        )
                     }
                 }
-                glow(canvas, cx, cy, 10f + energy * 25f, Color.WHITE)
+
+                glow(
+                    canvas,
+                    cx,
+                    cy,
+                    10f + energy * 25f,
+                    Color.WHITE
+                )
             }
         }
 
@@ -597,6 +951,7 @@ class LiveVisualizerView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+
         if (playing && sessionId > 0 && activeSession != sessionId) {
             startCapture()
         }
