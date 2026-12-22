@@ -1631,63 +1631,88 @@ val liveStyles = listOf(
                 lp(MATCH, WRAP, 8, 10)
             )
 
+            
             val styleGrid = GridLayout(this).apply {
                 columnCount = 3
                 alignmentMode = GridLayout.ALIGN_BOUNDS
                 useDefaultMargins = false
             }
-          
-			liveStyles.forEachIndexed { index, name ->
-    		val selected = selectedLiveStyle == index
 
-    	val card = TextView(this).apply {
-        val number = "%02d".format(index + 1)
-        val newTag = if (index >= 12) "\n✦ NEW" else ""
+            liveStyles.forEachIndexed { index, name ->
+                val selected = selectedLiveStyle == index
 
-        text = "$number\n$name$newTag"
-        textSize = 11f
-        setTextColor(
-            if (selected) skin.accent else skin.text
-        )
-        gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = rounded(
+                        Color.rgb(3, 5, 18), 14
+                    ).apply {
+                        setStroke(
+                            dp(if (selected) 2 else 1),
+                            if (selected) Color.rgb(0, 220, 255)
+                            else Color.rgb(95, 65, 190)
+                        )
+                    }
+                    setPadding(dp(4), dp(4), dp(4), dp(5))
+                    elevation = dp(if (selected) 8 else 3).toFloat()
+                    isClickable = true
+                    isFocusable = true
+                }
 
-        background = rounded(
-            skin.card,
-            14
-        ).apply {
-            setStroke(
-                dp(if (selected) 2 else 1),
-                if (selected) skin.accent
-                else Color.rgb(75, 85, 145)
-            )
-        }
+                val preview = VisualizerPreviewView(this).apply {
+                    setStyle(index)
+                }
 
-        setPadding(dp(5), dp(9), dp(5), dp(9))
-        elevation = dp(if (selected) 7 else 2).toFloat()
-        isClickable = true
-        isFocusable = true
+                card.addView(
+                    preview,
+                    LinearLayout.LayoutParams(
+                        MATCH, dp(88)
+                    )
+                )
 
-        setOnClickListener {
-            prefs.edit()
-                .putInt("live_visualizer_style", index)
-                .apply()
+                val number = "%02d".format(index + 1)
+                val tag = if (index >= 12) "  ✦ NEW" else ""
 
-            refreshHomePlayer()
-            showVisualization()
-        }
-    }
+                val title = TextView(this).apply {
+                    text = "$number\n$name$tag"
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(
+                        if (selected) Color.rgb(0, 230, 255)
+                        else Color.WHITE
+                    )
+                    setPadding(dp(2), dp(5), dp(2), dp(5))
+                    maxLines = 2
+                }
 
-    val params = GridLayout.LayoutParams().apply {
-        width = 0
-        height = dp(76)
-        columnSpec = GridLayout.spec(index % 3, 1f)
-        rowSpec = GridLayout.spec(index / 3)
-        setMargins(dp(4), dp(4), dp(4), dp(6))
-    }
+                card.addView(
+                    title,
+                    LinearLayout.LayoutParams(
+                        MATCH, WRAP
+                    )
+                )
 
-    styleGrid.addView(card, params)
-}
+                card.setOnClickListener {
+                    prefs.edit()
+                        .putInt("live_visualizer_style", index)
+                        .apply()
+
+                    refreshHomePlayer()
+                    showVisualization()
+                }
+
+                val params = GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = WRAP
+                    columnSpec = GridLayout.spec(index % 3, 1f)
+                    rowSpec = GridLayout.spec(index / 3)
+                    setMargins(dp(4), dp(5), dp(4), dp(7))
+                }
+
+                styleGrid.addView(card, params)
+            }
+
 
 
             col.addView(styleGrid, LinearLayout.LayoutParams(MATCH, WRAP))
