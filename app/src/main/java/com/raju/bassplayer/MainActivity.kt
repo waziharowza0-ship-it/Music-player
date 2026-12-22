@@ -1536,25 +1536,27 @@ private fun showRecentlyPlayed() {
         val selectedLiveStyle = prefs.getInt("live_visualizer_style", 0)
     .coerceIn(0, 15)
 
+
+      
 val liveStyles = listOf(
-    "Circular Spectrum",
-    "Equalizer Bars",
-    "Mirror Spectrum",
-    "Waveform",
-    "Radial Energy",
-    "Neon Rings",
-    "Particle Orbit",
-    "Spectrum Glow",
-    "Dual Wave",
-    "Laser Lines",
-    "Star Burst",
-    "Pulse Rings",
-    "Neon Tunnel",
-    "Hypnotic Spiral",
-    "Infinity Mirror",
-    "Fractal Mandala"
+    "1. Audio Bars",
+    "2. Circular Bars",
+    "3. Waveform",
+    "4. Dot Matrix",
+    "5. Light Trails",
+    "6. Particles",
+    "7. Triangle Tunnel",
+    "8. 3D Cube",
+    "9. Orbit Sphere",
+    "10. Star Burst",
+    "11. Retro Grid",
+    "12. Geometric Mandala",
+    "13. 3D Wormhole",
+    "14. Quantum Kaleidoscope",
+    "15. Plasma Vortex",
+    "16. Infinite Fractal"
 )
-        val col = column()
+  val col = column()
 
         col.addView(
             label("VISUALIZATION STUDIO", 22f, skin.text, true),
