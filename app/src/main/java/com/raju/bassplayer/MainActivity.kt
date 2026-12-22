@@ -344,6 +344,15 @@ private val lrcPickerLauncher =
             else -> super.onBackPressed()
         }
     }
+    private fun scan() {
+    Engine.scan { count ->
+        Toast.makeText(
+            this,
+            "Found $count songs",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
 private fun requestLiveVisualizer(style: Int) {
     if (ContextCompat.checkSelfPermission(
             this,
