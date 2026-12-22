@@ -969,12 +969,16 @@ object Engine {
 
     fun scan(onDone: (Int) -> Unit) {
         synchronized(this) {
-            if (scanRunning) return
+            if (scanRunning) {
+                main.post { onDone(-2) }
+                return
+            }
             scanRunning = true
         }
 
         Thread {
             val list = ArrayList<Track>()
+            var scanSucceeded = false
 
             try {
                 val projection = arrayOf(
@@ -991,72 +995,66 @@ object Engine {
                     "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND " +
                     "${MediaStore.Audio.Media.DURATION} > 30000"
 
-                app.contentResolver.query(
+                val cursor = app.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     projection,
                     selection,
                     null,
                     "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
-                )?.use { cursor ->
+                ) ?: throw IllegalStateException(
+                    "Music scan returned null cursor"
+                )
 
-                    val idIndex = cursor.getColumnIndexOrThrow(
+                cursor.use {
+                    val idIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media._ID
                     )
-
-                    val titleIndex = cursor.getColumnIndexOrThrow(
+                    val titleIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.TITLE
                     )
-
-                    val artistIndex = cursor.getColumnIndexOrThrow(
+                    val artistIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.ARTIST
                     )
-
-                    val albumIndex = cursor.getColumnIndexOrThrow(
+                    val albumIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.ALBUM
                     )
-
-                    val durationIndex = cursor.getColumnIndexOrThrow(
+                    val durationIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.DURATION
                     )
-
-                    val dataIndex = cursor.getColumnIndexOrThrow(
+                    val dataIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.DATA
                     )
-
-                    val sizeIndex = cursor.getColumnIndexOrThrow(
+                    val sizeIndex = it.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.SIZE
                     )
 
-                    while (cursor.moveToNext()) {
+                    while (it.moveToNext()) {
                         val uri = ContentUris.withAppendedId(
                             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                            cursor.getLong(idIndex)
+                            it.getLong(idIndex)
                         )
 
-                        val title = cursor.getString(titleIndex)
-                            ?.takeIf { it.isNotBlank() }
+                        val title = it.getString(titleIndex)
+                            ?.takeIf { value -> value.isNotBlank() }
                             ?: "Track"
 
-                        val artist = cursor.getString(artistIndex)
+                        val artist = it.getString(artistIndex)
                             ?.takeIf {
                                 it.isNotBlank() && it != "<unknown>"
                             }
                             ?: "Unknown artist"
 
-                        val album = cursor.getString(albumIndex)
+                        val album = it.getString(albumIndex)
                             ?.takeIf {
                                 it.isNotBlank() && it != "<unknown>"
                             }
                             ?: "Unknown Album"
 
-                        val path = cursor.getString(dataIndex) ?: ""
+                        val path = it.getString(dataIndex) ?: ""
 
                         val folder = path.substringBeforeLast('/', "")
                             .substringAfterLast('/')
                             .ifEmpty { "Music" }
-
-                        val duration = cursor.getLong(durationIndex)
-                        val fileSize = cursor.getLong(sizeIndex)
 
                         list.add(
                             Track(
@@ -1065,13 +1063,16 @@ object Engine {
                                 artist = artist,
                                 folder = folder,
                                 album = album,
-                                duration = duration,
+                                duration = it.getLong(durationIndex),
                                 genre = "Unknown Genre",
-                                fileSize = fileSize
+                                fileSize = it.getLong(sizeIndex)
                             )
                         )
                     }
                 }
+
+                scanSucceeded = true
+
             } catch (e: Exception) {
                 android.util.Log.e(
                     "RAJU_SCAN",
@@ -1081,10 +1082,15 @@ object Engine {
             }
 
             main.post {
-                tracks = list
                 scanRunning = false
-                onDone(list.size)
-                notifyChanged()
+
+                if (scanSucceeded) {
+                    tracks = list
+                    notifyChanged()
+                    onDone(list.size)
+                } else {
+                    onDone(-1)
+                }
             }
         }.start()
     }
