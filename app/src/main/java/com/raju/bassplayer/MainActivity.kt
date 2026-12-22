@@ -282,7 +282,42 @@ private val lrcPickerLauncher =
         setPadding(dp(8), dp(10), dp(8), dp(10))
         setOnClickListener { action() }
     }
+private fun buildUi() {
+    root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(skin.bg)
+        setPadding(dp(14), dp(16), dp(14), dp(12))
+    }
 
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    header.addView(
+        label("RAJU MUSIC PLAYER", 23f, skin.text, true),
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
+
+    header.addView(
+        button("⚙ SETTINGS") {
+            showSettingsMenu()
+        }
+    )
+
+    root.addView(header, lp(MATCH, WRAP, 0, 12))
+
+    content = FrameLayout(this)
+
+    root.addView(
+        content,
+        LinearLayout.LayoutParams(MATCH, 0, 1f)
+    )
+
+    root.addView(buildPlayer(), lp(MATCH, WRAP, 10))
+
+    setContentView(root)
+}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
