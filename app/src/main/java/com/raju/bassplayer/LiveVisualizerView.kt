@@ -31,6 +31,7 @@ class LiveVisualizerView(context: Context) : View(context) {
 
     private val cyan = Color.rgb(30, 220, 255)
     private val purple = Color.rgb(170, 65, 255)
+    private val pink = Color.rgb(255, 45, 190)
     private val white = Color.WHITE
 
     private fun showCaptureError(message: String) {
@@ -228,7 +229,7 @@ class LiveVisualizerView(context: Context) : View(context) {
         x2: Float,
         y2: Float,
         color: Int,
-        thickness: Float = 4f
+        thickness: Float = 3f
     ) {
         paint.color = color
         paint.style = Paint.Style.STROKE
@@ -269,10 +270,42 @@ class LiveVisualizerView(context: Context) : View(context) {
         paint.clearShadowLayer()
     }
 
+    private fun drawCyberBackground(canvas: Canvas) {
+        canvas.drawColor(Color.rgb(3, 5, 18))
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1f
+        paint.color = Color.argb(24, 30, 220, 255)
+        paint.clearShadowLayer()
+
+        var gx = 0f
+        while (gx < width) {
+            canvas.drawLine(gx, 0f, gx, height.toFloat(), paint)
+            gx += 32f
+        }
+
+        var gy = 0f
+        while (gy < height) {
+            canvas.drawLine(0f, gy, width.toFloat(), gy, paint)
+            gy += 32f
+        }
+
+        paint.color = Color.argb(35, 170, 65, 255)
+        paint.strokeWidth = 1.5f
+        canvas.drawCircle(
+            width / 2f,
+            height / 2f,
+            minOf(width, height) * 0.43f,
+            paint
+        )
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
         if (width <= 0 || height <= 0) return
+
+        drawCyberBackground(canvas)
 
         val cx = width / 2f
         val cy = height / 2f
@@ -313,9 +346,7 @@ class LiveVisualizerView(context: Context) : View(context) {
             }
 
             // 2. Equalizer Bars
-            // 3. Mirror Spectrum
-            // 8. Spectrum Glow
-            1, 2, 7 -> {
+            1 -> {
                 val gap = width.toFloat() / count
 
                 for (i in 0 until count) {
@@ -323,137 +354,95 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val x = i * gap + gap * 0.2f
                     val barW = gap * 0.6f
 
-                    val top = if (style == 2) {
-                        cy - h / 2f
-                    } else {
-                        height - h
-                    }
-
-                    val bottom = if (style == 2) {
-                        cy + h / 2f
-                    } else {
-                        height.toFloat()
-                    }
-
                     paint.color = if (i % 2 == 0) cyan else purple
                     paint.style = Paint.Style.FILL
-                    paint.clearShadowLayer()
-
-                    if (style == 7) {
-                        paint.setShadowLayer(10f, 0f, 0f, paint.color)
-                    }
+                    paint.setShadowLayer(8f, 0f, 0f, paint.color)
 
                     canvas.drawRoundRect(
-                        x,
-                        top,
-                        x + barW,
-                        bottom,
-                        barW / 2f,
-                        barW / 2f,
-                        paint
+                        x, height - h, x + barW, height.toFloat(),
+                        barW / 2f, barW / 2f, paint
                     )
 
                     paint.clearShadowLayer()
+                }
+            }
 
-                    if (style == 7) {
-                        paint.color = white
-                        canvas.drawCircle(
-                            x + barW / 2f,
-                            top,
-                            2f,
-                            paint
-                        )
-                    }
+            // 3. Mirror Spectrum
+            2 -> {
+                val gap = width.toFloat() / count
+
+                for (i in 0 until count) {
+                    val h = 4f + values[i] * height * 0.38f
+                    val x = i * gap + gap * 0.2f
+                    val barW = gap * 0.6f
+
+                    paint.color = if (i % 2 == 0) cyan else purple
+                    paint.style = Paint.Style.FILL
+                    paint.setShadowLayer(7f, 0f, 0f, paint.color)
+
+                    canvas.drawRoundRect(
+                        x, cy - h, x + barW, cy + h,
+                        barW / 2f, barW / 2f, paint
+                    )
+
+                    paint.clearShadowLayer()
                 }
             }
 
             // 4. Waveform
-            // 9. Dual Wave
-            3, 8 -> {
+            3 -> {
                 val path = Path()
-                val mirror = Path()
 
                 for (i in 0 until count) {
                     val x = i * width.toFloat() / (count - 1)
+                    val y = cy - (values[i] - 0.25f) * height * 0.9f
 
-                    val y = cy -
-                        (values[i] - 0.25f) * height * 0.9f
-
-                    val y2 = cy +
-                        (values[i] - 0.25f) * height * 0.9f
-
-                    if (i == 0) {
-                        path.moveTo(x, y)
-                        mirror.moveTo(x, y2)
-                    } else {
-                        path.lineTo(x, y)
-                        mirror.lineTo(x, y2)
-                    }
+                    if (i == 0) path.moveTo(x, y)
+                    else path.lineTo(x, y)
                 }
 
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 4f
-                paint.color = if (style == 3) cyan else purple
-                paint.clearShadowLayer()
+                paint.color = cyan
+                paint.setShadowLayer(12f, 0f, 0f, cyan)
                 canvas.drawPath(path, paint)
-
-                if (style == 8) {
-                    paint.color = cyan
-                    canvas.drawPath(mirror, paint)
-                }
+                paint.clearShadowLayer()
             }
 
             // 5. Radial Energy
-            // 11. Star Burst
-            4, 10 -> {
+            4 -> {
                 for (i in 0 until count) {
                     val a = (
                         i * 360f / count - 90f
                     ) * PI.toFloat() / 180f
 
-                    val len = 8f + values[i] * radius * 0.9f
-
-                    val inner = if (style == 4) {
-                        radius * 0.25f
-                    } else {
-                        radius * 0.55f
-                    }
+                    val inner = radius * 0.25f
+                    val outer = inner + 8f + values[i] * radius
 
                     drawLine(
                         canvas,
                         cx + cos(a) * inner,
                         cy + sin(a) * inner,
-                        cx + cos(a) * (inner + len),
-                        cy + sin(a) * (inner + len),
+                        cx + cos(a) * outer,
+                        cy + sin(a) * outer,
                         if (i % 2 == 0) cyan else purple,
-                        3.5f
+                        3f
                     )
                 }
 
-                drawCircle(
-                    canvas,
-                    cx,
-                    cy,
-                    radius * 0.2f,
-                    purple
-                )
+                drawGlowCircle(canvas, cx, cy, radius * 0.2f, purple, 3f)
             }
 
             // 6. Neon Rings
-            // 12. Pulse Rings
-            5, 11 -> {
-                for (i in 0 until 6) {
+            5 -> {
+                for (i in 0 until 7) {
                     val sample = values[(i * 9) % count]
-                    val r = radius * (0.25f + i * 0.13f) +
-                        sample * radius * 0.18f
+                    val r = radius * (0.2f + i * 0.12f) +
+                        sample * radius * 0.15f
 
-                    drawCircle(
-                        canvas,
-                        cx,
-                        cy,
-                        r,
-                        if (i % 2 == 0) cyan else purple,
-                        if (style == 5) 3f else 5f
+                    drawGlowCircle(
+                        canvas, cx, cy, r,
+                        if (i % 2 == 0) cyan else purple, 2.5f
                     )
                 }
             }
@@ -462,14 +451,15 @@ class LiveVisualizerView(context: Context) : View(context) {
             6 -> {
                 for (i in 0 until count) {
                     val a = (
-                        i * 360f / count - 90f
+                        i * 360f / count + phase * 25f
                     ) * PI.toFloat() / 180f
 
-                    val r = radius * (0.55f + values[i] * 0.55f)
+                    val r = radius * (0.45f + values[i] * 0.5f)
+                    val color = if (i % 2 == 0) cyan else purple
 
                     paint.style = Paint.Style.FILL
-                    paint.color = if (i % 2 == 0) cyan else purple
-                    paint.clearShadowLayer()
+                    paint.color = color
+                    paint.setShadowLayer(10f, 0f, 0f, color)
 
                     canvas.drawCircle(
                         cx + cos(a) * r,
@@ -477,80 +467,166 @@ class LiveVisualizerView(context: Context) : View(context) {
                         2.5f + values[i] * 5f,
                         paint
                     )
+
+                    paint.clearShadowLayer()
+                }
+            }
+
+            // 8. Spectrum Glow
+            7 -> {
+                val gap = width.toFloat() / count
+
+                for (i in 0 until count) {
+                    val h = 5f + values[i] * height * 0.7f
+                    val x = i * gap + gap * 0.2f
+                    val barW = gap * 0.6f
+
+                    paint.color = if (i % 2 == 0) cyan else pink
+                    paint.style = Paint.Style.FILL
+                    paint.setShadowLayer(14f, 0f, 0f, paint.color)
+
+                    canvas.drawRoundRect(
+                        x, height - h, x + barW, height.toFloat(),
+                        barW / 2f, barW / 2f, paint
+                    )
+
+                    paint.clearShadowLayer()
+                }
+            }
+
+            // 9. Dual Wave
+            8 -> {
+                for (wave in 0..1) {
+                    val path = Path()
+
+                    for (i in 0 until count) {
+                        val x = i * width.toFloat() / (count - 1)
+                        val direction = if (wave == 0) -1f else 1f
+                        val y = cy + direction *
+                            (values[i] - 0.25f) * height * 0.8f
+
+                        if (i == 0) path.moveTo(x, y)
+                        else path.lineTo(x, y)
+                    }
+
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 3.5f
+                    paint.color = if (wave == 0) cyan else purple
+                    paint.setShadowLayer(9f, 0f, 0f, paint.color)
+                    canvas.drawPath(path, paint)
+                    paint.clearShadowLayer()
                 }
             }
 
             // 10. Laser Lines
             9 -> {
-                for (i in 0 until 8) {
-                    val v = values[i * 7]
-                    val y = (i + 1) * height / 9f
+                for (i in 0 until 12) {
+                    val v = values[(i * 5) % count]
+                    val y = (i + 1) * height / 13f
                     val w = width * (0.15f + v * 0.8f)
+                    val color = if (i % 2 == 0) cyan else pink
 
-                    drawLine(
-                        canvas,
-                        cx - w / 2f,
-                        y,
-                        cx + w / 2f,
-                        y,
-                        if (i % 2 == 0) cyan else purple,
-                        6f
-                    )
+                    paint.color = color
+                    paint.strokeWidth = 3f + v * 5f
+                    paint.style = Paint.Style.STROKE
+                    paint.setShadowLayer(12f, 0f, 0f, color)
+
+                    canvas.drawLine(cx - w / 2f, y, cx + w / 2f, y, paint)
+                    paint.clearShadowLayer()
                 }
             }
 
-            // 13. NEON TUNNEL
+            // 11. Star Burst
+            10 -> {
+                for (i in 0 until count) {
+                    val a = (
+                        i * 360f / count + phase * 8f
+                    ) * PI.toFloat() / 180f
+
+                    val inner = radius * 0.15f
+                    val outer = radius * (
+                        0.55f + values[i] * 0.55f
+                    )
+
+                    drawLine(
+                        canvas,
+                        cx + cos(a) * inner,
+                        cy + sin(a) * inner,
+                        cx + cos(a) * outer,
+                        cy + sin(a) * outer,
+                        if (i % 2 == 0) cyan else pink,
+                        2f + values[i] * 3f
+                    )
+                }
+
+                drawGlowCircle(
+                    canvas, cx, cy,
+                    12f + energy * 25f, white, 3f
+                )
+            }
+
+            // 12. Pulse Rings
+            11 -> {
+                for (i in 0 until 9) {
+                    val progress = (i / 9f + phase * 0.08f) % 1f
+                    val r = progress * radius * 1.7f +
+                        values[(i * 7) % count] * 12f
+
+                    val color = if (i % 2 == 0) cyan else purple
+
+                    paint.color = color
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 2f + (1f - progress) * 3f
+                    paint.setShadowLayer(8f, 0f, 0f, color)
+
+                    canvas.drawCircle(cx, cy, r, paint)
+                    paint.clearShadowLayer()
+                }
+            }
+
+            // 13. 3D Wormhole / Neon Tunnel
             12 -> {
                 val maxRadius = minOf(width, height) * 0.72f
 
-                for (i in 0 until 22) {
-                    val progress = (
-                        (i / 22f + phase * 0.055f) % 1f
-                    )
-
+                for (i in 0 until 24) {
+                    val progress = (i / 24f + phase * 0.055f) % 1f
                     val r = 8f + progress * maxRadius +
                         values[(i * 3) % count] * 12f
 
                     val color = if (i % 2 == 0) cyan else purple
-                    val stroke = 1.5f + (1f - progress) * 3f
 
                     drawGlowCircle(
-                        canvas,
-                        cx,
-                        cy,
-                        r,
-                        color,
-                        stroke
+                        canvas, cx, cy, r, color,
+                        1.5f + (1f - progress) * 3f
                     )
                 }
 
-                for (i in 0 until 12) {
+                for (i in 0 until 16) {
                     val angle = (
-                        i * 30f + phase * 18f
+                        i * 22.5f + phase * 18f
                     ) * PI.toFloat() / 180f
 
-                    val pulse = values[(i * 5) % count] * 22f
-                    val inner = 12f
-                    val outer = maxRadius + pulse
+                    val outer = maxRadius +
+                        values[(i * 4) % count] * 20f
 
                     drawLine(
                         canvas,
-                        cx + cos(angle) * inner,
-                        cy + sin(angle) * inner,
+                        cx + cos(angle) * 8f,
+                        cy + sin(angle) * 8f,
                         cx + cos(angle) * outer,
                         cy + sin(angle) * outer,
-                        if (i % 2 == 0) purple else cyan,
+                        if (i % 2 == 0) cyan else purple,
                         1.5f
                     )
                 }
             }
 
-            // 14. HYPNOTIC SPIRAL
+            // 14. Quantum Kaleidoscope / Hypnotic Spiral
             13 -> {
                 val path = Path()
                 val maxRadius = minOf(width, height) * 0.47f
-                val turns = 5.5f
-                val points = 650
+                val turns = 6f
+                val points = 500
 
                 for (i in 0..points) {
                     val t = i / points.toFloat()
@@ -561,9 +637,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                         (i * count / points).coerceIn(0, count - 1)
                     ]
 
-                    val r = t * maxRadius *
-                        (1f + audio * 0.12f)
-
+                    val r = t * maxRadius * (1f + audio * 0.12f)
                     val x = cx + cos(angle) * r
                     val y = cy + sin(angle) * r
 
@@ -578,43 +652,28 @@ class LiveVisualizerView(context: Context) : View(context) {
                 canvas.drawPath(path, paint)
                 paint.clearShadowLayer()
 
-                val second = Path()
+                for (i in 0 until 12) {
+                    val angle = (
+                        i * 30f - phase * 12f
+                    ) * PI.toFloat() / 180f
 
-                for (i in 0..points) {
-                    val t = i / points.toFloat()
-                    val angle = -t * turns * 2f * PI.toFloat() -
-                        phase * 0.65f
+                    val r = radius * (0.4f + energy * 0.3f)
 
-                    val r = t * maxRadius * 0.75f
-                    val x = cx + cos(angle) * r
-                    val y = cy + sin(angle) * r
-
-                    if (i == 0) second.moveTo(x, y)
-                    else second.lineTo(x, y)
+                    drawLine(
+                        canvas, cx, cy,
+                        cx + cos(angle) * r,
+                        cy + sin(angle) * r,
+                        if (i % 2 == 0) pink else purple, 2f
+                    )
                 }
-
-                paint.color = purple
-                paint.strokeWidth = 2.5f
-                paint.setShadowLayer(10f, 0f, 0f, purple)
-                canvas.drawPath(second, paint)
-                paint.clearShadowLayer()
-
-                drawGlowCircle(
-                    canvas, cx, cy,
-                    5f + energy * 18f,
-                    white, 2.5f
-                )
             }
 
-            // 15. INFINITY MIRROR
+            // 15. Plasma Vortex / Infinity Mirror
             14 -> {
                 val maxSize = minOf(width, height) * 0.88f
 
-                for (i in 0 until 18) {
-                    val progress = (
-                        (i / 18f + phase * 0.045f) % 1f
-                    )
-
+                for (i in 0 until 22) {
+                    val progress = (i / 22f + phase * 0.045f) % 1f
                     val size = 10f + progress * maxSize
                     val half = size / 2f
                     val rotation = phase * 14f + i * 7f
@@ -622,76 +681,61 @@ class LiveVisualizerView(context: Context) : View(context) {
                     val save = canvas.save()
                     canvas.rotate(rotation, cx, cy)
 
+                    val color = when (i % 3) {
+                        0 -> cyan
+                        1 -> purple
+                        else -> pink
+                    }
+
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = 2f + (1f - progress) * 2f
-                    paint.color = if (i % 2 == 0) cyan else purple
-                    paint.setShadowLayer(9f, 0f, 0f, paint.color)
+                    paint.color = color
+                    paint.setShadowLayer(9f, 0f, 0f, color)
 
                     canvas.drawRoundRect(
-                        cx - half,
-                        cy - half,
-                        cx + half,
-                        cy + half,
-                        12f,
-                        12f,
-                        paint
+                        cx - half, cy - half,
+                        cx + half, cy + half,
+                        12f, 12f, paint
                     )
 
                     paint.clearShadowLayer()
                     canvas.restoreToCount(save)
                 }
 
-                for (i in 0 until 8) {
-                    val angle = (
-                        i * 45f - phase * 12f
-                    ) * PI.toFloat() / 180f
-
-                    val r = maxSize * 0.42f
-
-                    drawLine(
-                        canvas,
-                        cx,
-                        cy,
-                        cx + cos(angle) * r,
-                        cy + sin(angle) * r,
-                        if (i % 2 == 0) cyan else purple,
-                        1.5f
-                    )
-                }
-
                 drawGlowCircle(
-                    canvas,
-                    cx,
-                    cy,
-                    8f + energy * 25f,
-                    white,
-                    3f
+                    canvas, cx, cy,
+                    8f + energy * 25f, white, 3f
                 )
             }
 
-            // 16. FRACTAL MANDALA
+            // 16. Infinite Fractal / Fractal Mandala
             15 -> {
                 val maxRadius = minOf(width, height) * 0.43f
 
-                for (layer in 0 until 6) {
-                    val layerRadius = maxRadius * (0.22f + layer * 0.14f)
-                    val rotation = phase * (if (layer % 2 == 0) 9f else -7f)
+                for (layer in 0 until 7) {
+                    val layerRadius = maxRadius * (0.16f + layer * 0.13f)
+                    val rotation = phase *
+                        (if (layer % 2 == 0) 9f else -7f)
 
-                    for (i in 0 until 24) {
+                    for (i in 0 until 32) {
                         val angle = (
-                            i * 15f + rotation
+                            i * 11.25f + rotation
                         ) * PI.toFloat() / 180f
 
-                        val audio = values[(i * 2 + layer * 7) % count]
-                        val r = layerRadius + audio * 16f
+                        val audio = values[
+                            (i * 2 + layer * 7) % count
+                        ]
 
+                        val r = layerRadius + audio * 18f
                         val x = cx + cos(angle) * r
                         val y = cy + sin(angle) * r
 
                         val dotSize = 2f + audio * 5f
-                        val color = if (
-                            (i + layer) % 2 == 0
-                        ) cyan else purple
+                        val color = when ((i + layer) % 3) {
+                            0 -> cyan
+                            1 -> purple
+                            else -> pink
+                        }
 
                         paint.style = Paint.Style.FILL
                         paint.color = color
@@ -699,38 +743,33 @@ class LiveVisualizerView(context: Context) : View(context) {
                         canvas.drawCircle(x, y, dotSize, paint)
                         paint.clearShadowLayer()
 
-                        val innerAngle = angle + PI.toFloat() / 12f
+                        val innerAngle = angle + PI.toFloat() / 16f
                         val innerR = layerRadius * 0.72f
 
                         drawLine(
                             canvas,
-                            x,
-                            y,
+                            x, y,
                             cx + cos(innerAngle) * innerR,
                             cy + sin(innerAngle) * innerR,
-                            color,
-                            1.5f
+                            color, 1.5f
                         )
                     }
 
                     drawGlowCircle(
-                        canvas,
-                        cx,
-                        cy,
-                        layerRadius,
+                        canvas, cx, cy, layerRadius,
                         if (layer % 2 == 0) cyan else purple,
                         1.6f
                     )
                 }
 
-                for (i in 0 until 12) {
+                for (i in 0 until 16) {
                     val angle = (
-                        i * 30f - phase * 10f
+                        i * 22.5f - phase * 10f
                     ) * PI.toFloat() / 180f
 
-                    val inner = maxRadius * 0.12f
+                    val inner = maxRadius * 0.1f
                     val outer = maxRadius * (
-                        0.8f + values[i * 5] * 0.18f
+                        0.8f + values[i * 3] * 0.18f
                     )
 
                     drawLine(
@@ -739,18 +778,14 @@ class LiveVisualizerView(context: Context) : View(context) {
                         cy + sin(angle) * inner,
                         cx + cos(angle) * outer,
                         cy + sin(angle) * outer,
-                        if (i % 2 == 0) cyan else purple,
+                        if (i % 2 == 0) cyan else pink,
                         2f
                     )
                 }
 
                 drawGlowCircle(
-                    canvas,
-                    cx,
-                    cy,
-                    12f + energy * 20f,
-                    white,
-                    3f
+                    canvas, cx, cy,
+                    12f + energy * 20f, white, 3f
                 )
             }
         }
