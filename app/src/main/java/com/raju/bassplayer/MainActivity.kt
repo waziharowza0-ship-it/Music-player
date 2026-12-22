@@ -1525,6 +1525,7 @@ private fun showRecentlyPlayed() {
     )
 }
 
+    
     private fun showVisualization() {
         showingLibrary = false
         showingNowPlaying = false
@@ -1533,297 +1534,328 @@ private fun showRecentlyPlayed() {
         content.removeAllViews()
 
         val liveMode = prefs.getBoolean("live_visualization_mode", false)
-        val selectedLiveStyle = prefs.getInt("live_visualizer_style", 0)
-    .coerceIn(0, 15)
+        val selectedLiveStyle =
+            prefs.getInt("live_visualizer_style", 0).coerceIn(0, 15)
 
-
-      
-val liveStyles = listOf(
-    "1. Audio Bars",
-    "2. Circular Bars",
-    "3. Waveform",
-    "4. Dot Matrix",
-    "5. Light Trails",
-    "6. Particles",
-    "7. Triangle Tunnel",
-    "8. 3D Cube",
-    "9. Orbit Sphere",
-    "10. Star Burst",
-    "11. Retro Grid",
-    "12. Geometric Mandala",
-    "13. 3D Wormhole",
-    "14. Quantum Kaleidoscope",
-    "15. Plasma Vortex",
-    "16. Infinite Fractal"
-)
-  val col = column()
-
-        col.addView(
-            label("VISUALIZATION STUDIO", 22f, skin.text, true),
-            lp(MATCH, WRAP, 0, 8)
+        val liveStyles = listOf(
+            "Audio Bars",
+            "Circular Bars",
+            "Waveform",
+            "Dot Matrix",
+            "Light Trails",
+            "Particles",
+            "Triangle Tunnel",
+            "3D Cube",
+            "Orbit Sphere",
+            "Star Burst",
+            "Retro Grid",
+            "Geometric Mandala",
+            "3D Wormhole",
+            "Quantum Kaleidoscope",
+            "Plasma Vortex",
+            "Infinite Fractal"
         )
 
+        val cyan = Color.rgb(0, 220, 255)
+        val blue = Color.rgb(20, 100, 255)
+        val purple = Color.rgb(145, 55, 255)
+        val pink = Color.rgb(255, 35, 205)
+        val yellow = Color.rgb(255, 220, 0)
+        val dark = Color.rgb(2, 4, 16)
+
+        val col = column()
+
+        // STUDIO SUBTITLE
         col.addView(
-            label("Choose your visualization mode", 13f, skin.sub),
-            lp(MATCH, WRAP, 0, 14)
+            label(
+                "LIVE VISUALIZER  •  16 STYLES + DISC & CASSETTE",
+                12f,
+                cyan,
+                true
+            ),
+            lp(MATCH, WRAP, 0, 12)
         )
 
-        val modeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        // FOUR COLUMN GRID
+        val studioGrid = GridLayout(this).apply {
+            columnCount = 4
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
         }
 
-        val discButton = button("DISC & CASSETTE") {
+        // 16 LIVE VISUALIZER CARDS
+        liveStyles.forEachIndexed { index, name ->
+            val selected = selectedLiveStyle == index
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = rounded(dark, 13).apply {
+                    setStroke(
+                        dp(if (selected) 2 else 1),
+                        if (selected) cyan
+                        else if (index % 2 == 0) blue else purple
+                    )
+                }
+                setPadding(dp(3), dp(4), dp(3), dp(4))
+                elevation = dp(if (selected) 8 else 3).toFloat()
+                isClickable = true
+                isFocusable = true
+            }
+
+            val preview = VisualizerPreviewView(this).apply {
+                setStyle(index)
+            }
+
+            card.addView(
+                preview,
+                LinearLayout.LayoutParams(MATCH, dp(76))
+            )
+
+            val title = TextView(this).apply {
+                text = "${index + 1}. $name"
+                textSize = 9f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (selected) cyan else Color.WHITE)
+                maxLines = 2
+                setPadding(dp(1), dp(5), dp(1), dp(3))
+            }
+
+            card.addView(
+                title,
+                LinearLayout.LayoutParams(MATCH, WRAP)
+            )
+
+            // NEW BADGE FOR 13-16
+            if (index >= 12) {
+                val badge = TextView(this).apply {
+                    text = "NEW"
+                    textSize = 8f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.BLACK)
+                    setPadding(dp(5), dp(2), dp(5), dp(2))
+                    background = rounded(yellow, 20)
+                }
+
+                card.addView(
+                    badge,
+                    LinearLayout.LayoutParams(
+                        WRAP,
+                        WRAP
+                    ).apply {
+                        gravity = Gravity.END
+                    }
+                )
+            }
+
+            card.setOnClickListener {
+                prefs.edit()
+                    .putInt("live_visualizer_style", index)
+                    .putBoolean("live_visualization_mode", true)
+                    .apply()
+
+                refreshHomePlayer()
+                showVisualization()
+            }
+
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(112)
+                columnSpec = GridLayout.spec(index % 4, 1f)
+                rowSpec = GridLayout.spec(index / 4)
+                setMargins(dp(3), dp(4), dp(3), dp(5))
+            }
+
+            studioGrid.addView(card, params)
+        }
+
+        // DISC MODE CARD
+        val cover = Engine.currentTrack()?.let { artwork(it) }
+
+        val discCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(dark, 13).apply {
+                setStroke(dp(1), purple)
+            }
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            isClickable = true
+            isFocusable = true
+        }
+
+        val discPreview = DeckAnimationView(this).apply {
+            setStyle(0)
+            setArtwork(cover)
+            setPlaying(false)
+        }
+
+        discCard.addView(
+            discPreview,
+            LinearLayout.LayoutParams(MATCH, dp(76))
+        )
+
+        discCard.addView(
+            label("17. Disc Mode", 10f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+
+        discCard.setOnClickListener {
+            miniAnimationStyle = 0
             prefs.edit()
+                .putInt("mini_animation_style", 0)
                 .putBoolean("live_visualization_mode", false)
                 .apply()
+            applyMiniDiscStyle()
             refreshHomePlayer()
             showVisualization()
         }
 
-        val liveButton = button("LIVE VISUALIZER") {
+        studioGrid.addView(
+            discCard,
+            GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(112)
+                columnSpec = GridLayout.spec(0, 1f)
+                rowSpec = GridLayout.spec(4)
+                setMargins(dp(3), dp(4), dp(3), dp(5))
+            }
+        )
+
+        // CASSETTE MODE CARD
+        val cassetteCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(dark, 13).apply {
+                setStroke(dp(1), pink)
+            }
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            isClickable = true
+            isFocusable = true
+        }
+
+        val cassettePreview = DeckAnimationView(this).apply {
+            setStyle(2)
+            setArtwork(cover)
+            setPlaying(false)
+        }
+
+        cassetteCard.addView(
+            cassettePreview,
+            LinearLayout.LayoutParams(MATCH, dp(76))
+        )
+
+        cassetteCard.addView(
+            label("18. Cassette", 10f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
+
+        cassetteCard.setOnClickListener {
+            miniAnimationStyle = 2
             prefs.edit()
-                .putBoolean("live_visualization_mode", true)
+                .putInt("mini_animation_style", 2)
+                .putBoolean("live_visualization_mode", false)
                 .apply()
+            applyMiniDiscStyle()
             refreshHomePlayer()
             showVisualization()
         }
 
-        listOf(discButton, liveButton).forEachIndexed { index, item ->
-            item.background = rounded(
-                if ((index == 1) == liveMode) skin.accent else skin.card,
-                12
-            )
-            item.setTextColor(
-                if ((index == 1) == liveMode) skin.bg else skin.text
-            )
-            modeRow.addView(
-                item,
-                LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                    setMargins(dp(4), 0, dp(4), dp(12))
-                }
-            )
+        studioGrid.addView(
+            cassetteCard,
+            GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(112)
+                columnSpec = GridLayout.spec(1, 1f)
+                rowSpec = GridLayout.spec(4)
+                setMargins(dp(3), dp(4), dp(3), dp(5))
+            }
+        )
+
+        // NEON FOOTER / SLOGAN
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(
+                Color.rgb(3, 5, 22),
+                14
+            ).apply {
+                setStroke(dp(1), purple)
+            }
+            setPadding(dp(5), dp(12), dp(5), dp(12))
         }
 
-        col.addView(modeRow)
-
-        if (liveMode) {
-            col.addView(
-                label("LIVE AUDIO REACTIVE", 16f, skin.accent, true),
-                lp(MATCH, WRAP, 8, 8)
-            )
-
-            liveVisualizer = LiveVisualizerView(this).apply {
-                setStyle(selectedLiveStyle)
-                setAudioSessionId(Engine.audioSessionId())
-                setPlaying(Engine.isPlaying)
+        footer.addView(
+            label(
+                "Feel the Music...",
+                14f,
+                cyan,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
             }
+        )
 
-            col.addView(
-                liveVisualizer,
-                LinearLayout.LayoutParams(MATCH, dp(270)).apply {
-                    bottomMargin = dp(14)
-                }
-            )
-
-            col.addView(
-                label("CHOOSE LIVE VISUALIZATION", 15f, skin.accent, true),
-                lp(MATCH, WRAP, 8, 10)
-            )
-
-            
-            val styleGrid = GridLayout(this).apply {
-                columnCount = 3
-                alignmentMode = GridLayout.ALIGN_BOUNDS
-                useDefaultMargins = false
+        footer.addView(
+            label(
+                "See the Magic...",
+                13f,
+                pink,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(5), 0, dp(5))
             }
+        )
 
-            liveStyles.forEachIndexed { index, name ->
-                val selected = selectedLiveStyle == index
-
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = rounded(
-                        Color.rgb(3, 5, 18), 14
-                    ).apply {
-                        setStroke(
-                            dp(if (selected) 2 else 1),
-                            if (selected) Color.rgb(0, 220, 255)
-                            else Color.rgb(95, 65, 190)
-                        )
-                    }
-                    setPadding(dp(4), dp(4), dp(4), dp(5))
-                    elevation = dp(if (selected) 8 else 3).toFloat()
-                    isClickable = true
-                    isFocusable = true
-                }
-
-                val preview = VisualizerPreviewView(this).apply {
-                    setStyle(index)
-                }
-
-                card.addView(
-                    preview,
-                    LinearLayout.LayoutParams(
-                        MATCH, dp(88)
-                    )
-                )
-
-                val number = "%02d".format(index + 1)
-                val tag = if (index >= 12) "  ✦ NEW" else ""
-
-                val title = TextView(this).apply {
-                    text = "$number\n$name$tag"
-                    textSize = 10f
-                    gravity = Gravity.CENTER
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(
-                        if (selected) Color.rgb(0, 230, 255)
-                        else Color.WHITE
-                    )
-                    setPadding(dp(2), dp(5), dp(2), dp(5))
-                    maxLines = 2
-                }
-
-                card.addView(
-                    title,
-                    LinearLayout.LayoutParams(
-                        MATCH, WRAP
-                    )
-                )
-
-                card.setOnClickListener {
-                    prefs.edit()
-                        .putInt("live_visualizer_style", index)
-                        .apply()
-
-                    refreshHomePlayer()
-                    showVisualization()
-                }
-
-                val params = GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = WRAP
-                    columnSpec = GridLayout.spec(index % 3, 1f)
-                    rowSpec = GridLayout.spec(index / 3)
-                    setMargins(dp(4), dp(5), dp(4), dp(7))
-                }
-
-                styleGrid.addView(card, params)
+        footer.addView(
+            label(
+                "〰〰〰 ♫ 〰〰〰",
+                15f,
+                blue,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
             }
+        )
 
-
-
-            col.addView(styleGrid, LinearLayout.LayoutParams(MATCH, WRAP))
-
-            col.addView(
-                label(
-                    "Selected: ${liveStyles[selectedLiveStyle]}",
-                    12f,
-                    skin.sub
-                ),
-                lp(MATCH, WRAP, 8, 12)
-            )
-
-        } else {
-            col.addView(
-                label("DISC & CASSETTE ANIMATIONS", 16f, skin.accent, true),
-                lp(MATCH, WRAP, 8, 10)
-            )
-
-            val grid = GridLayout(this).apply {
-                columnCount = 2
-                alignmentMode = GridLayout.ALIGN_BOUNDS
-                useDefaultMargins = false
+        studioGrid.addView(
+            footer,
+            GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(112)
+                columnSpec = GridLayout.spec(2, 2f)
+                rowSpec = GridLayout.spec(4)
+                setMargins(dp(3), dp(4), dp(3), dp(5))
             }
+        )
 
-            val cover = Engine.currentTrack()?.let { artwork(it) }
+        col.addView(
+            studioGrid,
+            LinearLayout.LayoutParams(MATCH, WRAP)
+        )
 
-            miniStyles.forEachIndexed { index, name ->
-                val selected = miniAnimationStyle == index
-
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = rounded(skin.card, 16)
-                    setPadding(dp(8), dp(12), dp(8), dp(12))
-                    isClickable = true
-                    isFocusable = true
-                }
-
-                val preview = DeckAnimationView(this).apply {
-                                        setStyle(index)
-                    setArtwork(cover)
-                    setPlaying(false)
-                }
-
-                card.addView(
-                    preview,
-                    LinearLayout.LayoutParams(dp(112), dp(112)).apply {
-                        gravity = Gravity.CENTER
-                        bottomMargin = dp(8)
-                    }
-                )
-
-                card.addView(
-                    label(
-                        name,
-                        13f,
-                        if (selected) skin.accent else skin.text,
-                        true
-                    ).apply {
-                        gravity = Gravity.CENTER
-                        maxLines = 2
-                    },
-                    LinearLayout.LayoutParams(MATCH, WRAP)
-                )
-
-                card.addView(
-                    label(
-                        if (selected) "✓ SELECTED" else "TAP TO APPLY",
-                        10f,
-                        if (selected) skin.accent else skin.sub,
-                        true
-                    ).apply {
-                        gravity = Gravity.CENTER
-                        setPadding(0, dp(5), 0, 0)
-                    }
-                )
-
-                card.setOnClickListener {
-                    miniAnimationStyle = index
-                    prefs.edit()
-                        .putInt("mini_animation_style", index)
-                        .apply()
-                    applyMiniDiscStyle()
-                    rebuildMiniPlayer()
-                    showVisualization()
-                    Toast.makeText(
-                        this, "$name applied", Toast.LENGTH_SHORT
-                    ).show()
-                }
-
-                val params = GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = WRAP
-                    columnSpec = GridLayout.spec(index % 2, 1f)
-                    rowSpec = GridLayout.spec(index / 2)
-                    setMargins(dp(4), dp(4), dp(4), dp(8))
-                }
-
-                grid.addView(card, params)
-            }
-
-            col.addView(grid, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
+        col.addView(
+            label(
+                "SELECTED: ${liveStyles[selectedLiveStyle]}",
+                11f,
+                cyan,
+                true
+            ),
+            lp(MATCH, WRAP, 4, 10)
+        )
 
         col.addView(
             button("OPEN NOW PLAYING") {
                 rememberScreen()
                 openNowPlaying()
             },
-            lp(MATCH, WRAP, 14, 8)
+            lp(MATCH, WRAP, 12, 10)
         )
 
         content.addView(
@@ -1831,6 +1863,7 @@ val liveStyles = listOf(
             FrameLayout.LayoutParams(MATCH, MATCH)
         )
     }
+
 
     private fun buildPlayer(): View {
                 val card = LinearLayout(this).apply {
