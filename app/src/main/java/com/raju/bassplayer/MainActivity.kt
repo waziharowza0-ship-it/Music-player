@@ -1656,13 +1656,8 @@ private fun showRecentlyPlayed() {
             card.setOnClickListener {
     requestLiveVisualizer(index)
 }
-                prefs.edit()
-                    .putInt("live_visualizer_style", index)
-                    .putBoolean("live_visualization_mode", true)
-                    .apply()
-
-                refreshHomePlayer()
-                showVisualization()
+                            card.setOnClickListener {
+                requestLiveVisualizer(index)
             }
 
             val params = GridLayout.LayoutParams().apply {
