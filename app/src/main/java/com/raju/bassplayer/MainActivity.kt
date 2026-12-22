@@ -1652,10 +1652,6 @@ private fun showRecentlyPlayed() {
                     }
                 )
             }
-
-            card.setOnClickListener {
-    requestLiveVisualizer(index)
-}
                             card.setOnClickListener {
                 requestLiveVisualizer(index)
             }
