@@ -1,3 +1,4 @@
+
 @file:androidx.annotation.OptIn(
     androidx.media3.common.util.UnstableApi::class
 )
@@ -21,7 +22,6 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import android.media.MediaMetadataRetriever
 
 data class Track(
     val uri: Uri,
@@ -29,9 +29,9 @@ data class Track(
     val artist: String,
     val folder: String,
     val album: String = "Unknown Album",
-	val duration: Long = 0L,
-	val genre: String = "Unknown Genre",
-	val fileSize: Long = 0L
+    val duration: Long = 0L,
+    val genre: String = "Unknown Genre",
+    val fileSize: Long = 0L
 )
 
 object Engine {
@@ -42,6 +42,7 @@ object Engine {
 
     private val tenBandEq = TenBandEqualizer()
     private val audioLab = AudioLabProcessor()
+
     private var bass: BassBoost? = null
     private var virtualizer: Virtualizer? = null
 
@@ -59,7 +60,6 @@ object Engine {
     private val main = Handler(Looper.getMainLooper())
     private val listeners = ArrayList<() -> Unit>()
 
-    // FADE TRANSITION
     private val fadeDuration = 3000L
     private var fadeInStartedAt = 0L
     private var fadeMonitor: Runnable? = null
@@ -109,6 +109,7 @@ object Engine {
         val wasPlaying = player.isPlaying
 
         gaplessEnabled = !gaplessEnabled
+
         prefs.edit()
             .putBoolean("gaplessEnabled", gaplessEnabled)
             .apply()
@@ -139,32 +140,29 @@ object Engine {
             prefs.getInt("virtualizerStrength", 400).coerceIn(0, 1000)
 
         loadSavedEq()
-audioLab.setBalance(prefs.getFloat("audioBalance", 0f))
-audioLab.setStereoWidth(prefs.getFloat("stereoWidth", 1f))
-audioLab.setMono(prefs.getBoolean("monoAudio", false))
-RajuRenderersFactory.onSessionIdChanged = { sessionId ->
-    outputAudioSessionId = sessionId
 
-    main.post {
-        attachEffects(sessionId)
-        notifyChanged()
+        audioLab.setBalance(prefs.getFloat("audioBalance", 0f))
+        audioLab.setStereoWidth(prefs.getFloat("stereoWidth", 1f))
+        audioLab.setMono(prefs.getBoolean("monoAudio", false))
 
-        Toast.makeText(
-            app,
-            "Audio Session ID: $sessionId",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-}
+        RajuRenderersFactory.onSessionIdChanged = { sessionId ->
+            outputAudioSessionId = sessionId
+
+            main.post {
+                attachEffects(sessionId)
+                notifyChanged()
+            }
+        }
+
         player = ExoPlayer.Builder(
-    app,
-    RajuRenderersFactory(app, tenBandEq, audioLab)
-)
-    .setAudioAttributes(
-        androidx.media3.common.AudioAttributes.DEFAULT,
-        true
-    )
-    .build()
+            app,
+            RajuRenderersFactory(app, tenBandEq, audioLab)
+        )
+            .setAudioAttributes(
+                androidx.media3.common.AudioAttributes.DEFAULT,
+                true
+            )
+            .build()
 
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioSessionIdChanged(
@@ -172,14 +170,12 @@ RajuRenderersFactory.onSessionIdChanged = { sessionId ->
                 audioSessionId: Int
             ) {
                 outputAudioSessionId = audioSessionId
-				main.post {
-    Toast.makeText(
-        app,
-        "Audio Session ID: $audioSessionId",
-        Toast.LENGTH_LONG
-    ).show()
-}
-				android.util.Log.d("RAJU_AUDIO", "Audio Session ID = $audioSessionId")
+
+                android.util.Log.d(
+                    "RAJU_AUDIO",
+                    "Audio Session ID = $audioSessionId"
+                )
+
                 attachEffects(audioSessionId)
                 notifyChanged()
             }
@@ -199,13 +195,6 @@ RajuRenderersFactory.onSessionIdChanged = { sessionId ->
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-				main.post {
-    Toast.makeText(
-        app,
-        "Player State: $isPlaying",
-        Toast.LENGTH_LONG
-    ).show()
-}
                 if (isPlaying && !gaplessEnabled) {
                     startFadeMonitor()
                 } else {
@@ -297,6 +286,7 @@ RajuRenderersFactory.onSessionIdChanged = { sessionId ->
         val values = FloatArray(10) { index ->
             prefs.getFloat("softwareEq$index", 0f)
         }
+
         tenBandEq.setAllGains(values)
 
         for (i in 0 until 10) {
@@ -304,56 +294,63 @@ RajuRenderersFactory.onSessionIdChanged = { sessionId ->
                 "eqFrequency$i",
                 TenBandEqualizer.FREQUENCIES[i]
             )
+
             val q = prefs.getFloat("eqQ$i", 1f)
 
             tenBandEq.setBandFrequency(i, frequency)
             tenBandEq.setBandQ(i, q)
         }
     }
-// AUDIO LAB CONTROLS
 
-fun audioBalance(): Float = audioLab.getBalance()
+    // AUDIO LAB CONTROLS
 
-fun setAudioBalance(value: Float) {
-    val v = value.coerceIn(-1f, 1f)
-    audioLab.setBalance(v)
-    prefs.edit().putFloat("audioBalance", v).apply()
-    notifyChanged()
-}
-fun masterVolume(): Float {
-    return try {
-        player.volume
-    } catch (_: Exception) {
-        1f
-    }
-}
+    fun audioBalance(): Float = audioLab.getBalance()
 
-fun setMasterVolume(value: Float) {
-    val v = value.coerceIn(0f, 1f)
-    try {
-        player.volume = v
-        prefs.edit().putFloat("masterVolume", v).apply()
+    fun setAudioBalance(value: Float) {
+        val v = value.coerceIn(-1f, 1f)
+        audioLab.setBalance(v)
+        prefs.edit().putFloat("audioBalance", v).apply()
         notifyChanged()
-    } catch (_: Exception) {
     }
-}
-fun stereoWidth(): Float = audioLab.getStereoWidth()
 
-fun setStereoWidth(value: Float) {
-    val v = value.coerceIn(0f, 2f)
-    audioLab.setStereoWidth(v)
-    prefs.edit().putFloat("stereoWidth", v).apply()
-    notifyChanged()
-}
+    fun masterVolume(): Float {
+        return try {
+            player.volume
+        } catch (_: Exception) {
+            1f
+        }
+    }
 
-fun isMonoAudio(): Boolean = audioLab.isMono()
+    fun setMasterVolume(value: Float) {
+        val v = value.coerceIn(0f, 1f)
 
-fun setMonoAudio(enabled: Boolean) {
-    audioLab.setMono(enabled)
-    prefs.edit().putBoolean("monoAudio", enabled).apply()
-    notifyChanged()
-}
+        try {
+            player.volume = v
+            prefs.edit().putFloat("masterVolume", v).apply()
+            notifyChanged()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun stereoWidth(): Float = audioLab.getStereoWidth()
+
+    fun setStereoWidth(value: Float) {
+        val v = value.coerceIn(0f, 2f)
+        audioLab.setStereoWidth(v)
+        prefs.edit().putFloat("stereoWidth", v).apply()
+        notifyChanged()
+    }
+
+    fun isMonoAudio(): Boolean = audioLab.isMono()
+
+    fun setMonoAudio(enabled: Boolean) {
+        audioLab.setMono(enabled)
+        prefs.edit().putBoolean("monoAudio", enabled).apply()
+        notifyChanged()
+    }
+
     fun eqAvailable(): Boolean = true
+
     fun isEqEnabled(): Boolean = eqEnabled
 
     fun toggleEq() {
@@ -364,11 +361,9 @@ fun setMonoAudio(enabled: Boolean) {
 
     fun eqBands(): Int = 10
 
-    fun eqHz(i: Int): Int =
-        tenBandEq.getBandFrequency(i)
+    fun eqHz(i: Int): Int = tenBandEq.getBandFrequency(i)
 
-    fun eqQ(i: Int): Float =
-        tenBandEq.getBandQ(i)
+    fun eqQ(i: Int): Float = tenBandEq.getBandQ(i)
 
     fun setEqFrequency(i: Int, hz: Int) {
         if (i !in 0..9) return
@@ -460,6 +455,7 @@ fun setMonoAudio(enabled: Boolean) {
 
     fun getSavedEqPresets(): Map<String, FloatArray> {
         val result = LinkedHashMap<String, FloatArray>()
+
         val names = prefs.getStringSet("customEqPresetNames", emptySet())
             ?: emptySet()
 
@@ -538,6 +534,8 @@ fun setMonoAudio(enabled: Boolean) {
     // BASS BOOST
 
     private fun attachEffects(sessionId: Int) {
+        if (sessionId <= 0) return
+
         releaseEffects()
 
         try {
@@ -563,18 +561,24 @@ fun setMonoAudio(enabled: Boolean) {
         try {
             bass?.enabled = false
             bass?.release()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
+
         bass = null
 
         try {
             virtualizer?.enabled = false
             virtualizer?.release()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
+
         virtualizer = null
     }
 
     fun bassAvailable(): Boolean = bass != null
+
     fun bassValue(): Int = bassStrength
+
     fun isBassEnabled(): Boolean = bassEnabled
 
     fun setBassStrength(value: Int) {
@@ -583,7 +587,8 @@ fun setMonoAudio(enabled: Boolean) {
 
         try {
             bass?.setStrength(bassStrength.toShort())
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         notifyChanged()
     }
@@ -594,7 +599,8 @@ fun setMonoAudio(enabled: Boolean) {
 
         try {
             bass?.enabled = bassEnabled
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         notifyChanged()
     }
@@ -602,7 +608,9 @@ fun setMonoAudio(enabled: Boolean) {
     // 3D VIRTUALIZER
 
     fun virtualizerAvailable(): Boolean = virtualizer != null
+
     fun virtualizerValue(): Int = virtualizerStrength
+
     fun isVirtualizerEnabled(): Boolean = virtualizerEnabled
 
     fun setVirtualizerStrength(value: Int) {
@@ -614,7 +622,8 @@ fun setMonoAudio(enabled: Boolean) {
 
         try {
             virtualizer?.setStrength(virtualizerStrength.toShort())
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         notifyChanged()
     }
@@ -628,7 +637,8 @@ fun setMonoAudio(enabled: Boolean) {
 
         try {
             virtualizer?.enabled = virtualizerEnabled
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         notifyChanged()
     }
@@ -636,17 +646,18 @@ fun setMonoAudio(enabled: Boolean) {
     // PLAYBACK
 
     fun currentTrack(): Track? = queue.getOrNull(pos)
-	fun queueTracks(): List<Track> = queue.toList()
 
-fun queuePosition(): Int = pos
+    fun queueTracks(): List<Track> = queue.toList()
 
-fun playQueueItem(index: Int) {
-    if (index !in queue.indices) return
+    fun queuePosition(): Int = pos
 
-    pos = index
-    errors = 0
-    load()
-}
+    fun playQueueItem(index: Int) {
+        if (index !in queue.indices) return
+
+        pos = index
+        errors = 0
+        load()
+    }
 
     fun duration(): Int = try {
         if (!::player.isInitialized || player.duration < 0) 0
@@ -672,7 +683,7 @@ fun playQueueItem(index: Int) {
             org.json.JSONArray(
                 prefs.getString("recentlyPlayed", "[]")
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             org.json.JSONArray()
         }
 
@@ -687,6 +698,7 @@ fun playQueueItem(index: Int) {
         }
 
         val updated = org.json.JSONArray()
+
         recentList.take(50).forEach {
             updated.put(it)
         }
@@ -775,6 +787,7 @@ fun playQueueItem(index: Int) {
                 "Can't play this file. Skipping...",
                 Toast.LENGTH_SHORT
             ).show()
+
             next()
         }
     }
@@ -841,7 +854,8 @@ fun playQueueItem(index: Int) {
     fun pause() {
         try {
             player.pause()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
 
         notifyChanged()
     }
@@ -868,13 +882,15 @@ fun playQueueItem(index: Int) {
                 .apply()
 
             notifyChanged()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     fun seekTo(ms: Int) {
         try {
             player.seekTo(ms.coerceAtLeast(0).toLong())
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShuffle() {
@@ -946,51 +962,70 @@ fun playQueueItem(index: Int) {
         return tracks.filter { saved.contains(it.uri.toString()) }
     }
 
-    // SCANNING
+    // FAST MUSIC SCAN
+
+    @Volatile
+    private var scanRunning = false
 
     fun scan(onDone: (Int) -> Unit) {
+        synchronized(this) {
+            if (scanRunning) return
+            scanRunning = true
+        }
+
         Thread {
             val list = ArrayList<Track>()
 
             try {
+                val projection = arrayOf(
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM,
+                    MediaStore.Audio.Media.DURATION,
+                    MediaStore.Audio.Media.DATA,
+                    MediaStore.Audio.Media.SIZE
+                )
+
+                val selection =
+                    "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND " +
+                    "${MediaStore.Audio.Media.DURATION} > 30000"
+
                 app.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                    arrayOf(
-                        MediaStore.Audio.Media._ID,
-                        MediaStore.Audio.Media.TITLE,
-						MediaStore.Audio.Media.ARTIST,
-						MediaStore.Audio.Media.ALBUM,
-						MediaStore.Audio.Media.DURATION,
-						MediaStore.Audio.Media.DATA,
-						MediaStore.Audio.Media.SIZE
-                    ),
-                    MediaStore.Audio.Media.IS_MUSIC + "!=0 AND " +
-                        MediaStore.Audio.Media.DURATION + ">30000",
+                    projection,
+                    selection,
                     null,
-                    MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
+                    "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
                 )?.use { cursor ->
 
                     val idIndex = cursor.getColumnIndexOrThrow(
                         MediaStore.Audio.Media._ID
                     )
+
                     val titleIndex = cursor.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.TITLE
                     )
+
                     val artistIndex = cursor.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.ARTIST
                     )
-					val albumIndex = cursor.getColumnIndexOrThrow(
-    					MediaStore.Audio.Media.ALBUM
-					)
-					val durationIndex = cursor.getColumnIndexOrThrow(
-    					MediaStore.Audio.Media.DURATION
-					)
+
+                    val albumIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media.ALBUM
+                    )
+
+                    val durationIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media.DURATION
+                    )
+
                     val dataIndex = cursor.getColumnIndexOrThrow(
                         MediaStore.Audio.Media.DATA
                     )
-					val sizeIndex = cursor.getColumnIndexOrThrow(
-    					MediaStore.Audio.Media.SIZE
-					)
+
+                    val sizeIndex = cursor.getColumnIndexOrThrow(
+                        MediaStore.Audio.Media.SIZE
+                    )
 
                     while (cursor.moveToNext()) {
                         val uri = ContentUris.withAppendedId(
@@ -998,53 +1033,56 @@ fun playQueueItem(index: Int) {
                             cursor.getLong(idIndex)
                         )
 
+                        val title = cursor.getString(titleIndex)
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "Track"
+
                         val artist = cursor.getString(artistIndex)
                             ?.takeIf {
                                 it.isNotBlank() && it != "<unknown>"
-                            } ?: "Unknown artist"
+                            }
+                            ?: "Unknown artist"
+
+                        val album = cursor.getString(albumIndex)
+                            ?.takeIf {
+                                it.isNotBlank() && it != "<unknown>"
+                            }
+                            ?: "Unknown Album"
 
                         val path = cursor.getString(dataIndex) ?: ""
+
                         val folder = path.substringBeforeLast('/', "")
                             .substringAfterLast('/')
                             .ifEmpty { "Music" }
-val genre = try {
-    val retriever = MediaMetadataRetriever()
 
-    try {
-        retriever.setDataSource(app, uri)
+                        val duration = cursor.getLong(durationIndex)
+                        val fileSize = cursor.getLong(sizeIndex)
 
-        retriever.extractMetadata(
-            MediaMetadataRetriever.METADATA_KEY_GENRE
-        )?.takeIf { it.isNotBlank() }
-            ?: "Unknown Genre"
-
-    } finally {
-        retriever.release()
-    }
-
-} catch (_: Exception) {
-    "Unknown Genre"
-}
                         list.add(
-    Track(
-        uri,
-        cursor.getString(titleIndex) ?: "Track",
-        artist,
-        folder,
-        cursor.getString(albumIndex)
-            ?.takeIf { it.isNotBlank() && it != "<unknown>" }
-            ?: "Unknown Album",
-        cursor.getLong(durationIndex),
-genre,
-cursor.getLong(sizeIndex)
-    )
-)
+                            Track(
+                                uri = uri,
+                                title = title,
+                                artist = artist,
+                                folder = folder,
+                                album = album,
+                                duration = duration,
+                                genre = "Unknown Genre",
+                                fileSize = fileSize
+                            )
+                        )
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "RAJU_SCAN",
+                    "Music scan failed",
+                    e
+                )
+            }
 
             main.post {
                 tracks = list
+                scanRunning = false
                 onDone(list.size)
                 notifyChanged()
             }
@@ -1119,6 +1157,7 @@ cursor.getLong(sizeIndex)
 
         return try {
             val json = org.json.JSONArray(savedOrder)
+
             val remaining = available.associateBy {
                 it.uri.toString()
             }.toMutableMap()
@@ -1134,7 +1173,7 @@ cursor.getLong(sizeIndex)
 
             ordered.addAll(remaining.values)
             ordered
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             available
         }
     }
@@ -1173,17 +1212,17 @@ cursor.getLong(sizeIndex)
         names.remove(oldName)
         names.add(cleanName)
 
-        prefs.edit()
+        val edit = prefs.edit()
             .putStringSet("customPlaylistNames", names)
             .putStringSet("customPlaylist_$cleanName", songs)
             .remove("customPlaylist_$oldName")
-            .apply {
-                if (order != null) {
-                    putString("customPlaylistOrder_$cleanName", order)
-                }
-                remove("customPlaylistOrder_$oldName")
-                apply()
-            }
+
+        if (order != null) {
+            edit.putString("customPlaylistOrder_$cleanName", order)
+        }
+
+        edit.remove("customPlaylistOrder_$oldName")
+        edit.apply()
 
         notifyChanged()
         return true
@@ -1196,6 +1235,7 @@ cursor.getLong(sizeIndex)
         prefs.edit()
             .putStringSet("customPlaylistNames", names)
             .remove("customPlaylist_$name")
+            .remove("customPlaylistOrder_$name")
             .apply()
 
         notifyChanged()
@@ -1236,7 +1276,7 @@ cursor.getLong(sizeIndex)
             org.json.JSONArray(
                 prefs.getString("recentlyPlayed", "[]")
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             org.json.JSONArray()
         }
 
@@ -1244,6 +1284,7 @@ cursor.getLong(sizeIndex)
 
         for (i in 0 until recent.length()) {
             val uri = recent.optString(i)
+
             tracks.find { it.uri.toString() == uri }?.let {
                 result.add(it)
             }
@@ -1274,7 +1315,8 @@ cursor.getLong(sizeIndex)
         listeners.toList().forEach {
             try {
                 it()
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 }
