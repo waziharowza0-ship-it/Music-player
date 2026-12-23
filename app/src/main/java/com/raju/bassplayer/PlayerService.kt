@@ -110,8 +110,6 @@ class PlayerService : Service() {
                 Engine.pause()
                 handler.removeCallbacksAndMessages(null)
 
-                mediaSession.isActive = false
-                mediaSession.release()
 
                 ServiceCompat.stopForeground(
                     this,
