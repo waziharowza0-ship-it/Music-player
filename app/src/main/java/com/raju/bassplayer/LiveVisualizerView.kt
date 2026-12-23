@@ -145,7 +145,7 @@ class LiveVisualizerView(context: Context) : View(context) {
                         postInvalidate()
                     }
                 },
-                Visualizer.getMaxCaptureRate(),
+                minOf(Visualizer.getMaxCaptureRate(), 10000),
                 true,
                 true
             )
