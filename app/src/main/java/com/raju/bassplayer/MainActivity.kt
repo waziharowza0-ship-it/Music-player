@@ -376,6 +376,7 @@ private fun buildUi() {
         homeLiveVisualizer = null
         miniDiscContainer = null
         liveVisualizer = null
+        artworkExecutor.shutdown()
         super.onDestroy()
     }
 
