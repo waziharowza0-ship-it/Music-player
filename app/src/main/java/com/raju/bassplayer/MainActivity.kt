@@ -147,12 +147,37 @@ private val artworkCache = object : android.util.LruCache<String, Bitmap>(12 * 1
 
     private var pendingVisualizerStyle = -1
 
+
 private val permissionLauncher =
     registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        scan()
+    ) { results ->
+
+        val audioPermission =
+            if (Build.VERSION.SDK_INT >= 33) {
+                Manifest.permission.READ_MEDIA_AUDIO
+            } else {
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            }
+
+        val granted =
+            results[audioPermission] == true ||
+            ContextCompat.checkSelfPermission(
+                this,
+                audioPermission
+            ) == PackageManager.PERMISSION_GRANTED
+
+        if (granted) {
+            scan()
+        } else {
+            Toast.makeText(
+                this,
+                "Music permission is required to scan songs",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
+
 
 private val visualizerPermissionLauncher =
     registerForActivityResult(
@@ -379,15 +404,39 @@ private fun buildUi() {
             else -> super.onBackPressed()
         }
     }
-    private fun scan() {
+    
+private fun scan() {
+    val audioPermission =
+        if (Build.VERSION.SDK_INT >= 33) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    if (ContextCompat.checkSelfPermission(
+            this,
+            audioPermission
+        ) != PackageManager.PERMISSION_GRANTED
+    ) {
+        askPermissions()
+        return
+    }
+
     Engine.scan { count ->
+        val message = when (count) {
+            -2 -> "Music scan is already running"
+            -1 -> "Music scan failed. Previous songs were kept"
+            else -> "Found $count songs"
+        }
+
         Toast.makeText(
             this,
-            "Found $count songs",
+            message,
             Toast.LENGTH_SHORT
         ).show()
     }
 }
+
 private fun requestLiveVisualizer(style: Int) {
     if (ContextCompat.checkSelfPermission(
             this,
