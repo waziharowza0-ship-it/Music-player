@@ -54,6 +54,7 @@ object Engine {
     private var virtualizerStrength = 400
 
     private var outputAudioSessionId = 0
+    private var effectsSessionId = 0
 
     fun audioSessionId(): Int = outputAudioSessionId
 
@@ -531,12 +532,14 @@ object Engine {
         return true
     }
 
-    // BASS BOOST
+    // BASS BOOST AND VIRTUALIZER
 
     private fun attachEffects(sessionId: Int) {
-        if (sessionId <= 0) return
+        if (sessionId <= 0 || sessionId == effectsSessionId) return
 
         releaseEffects()
+
+        effectsSessionId = sessionId
 
         try {
             bass = BassBoost(0, sessionId).apply {
@@ -573,6 +576,7 @@ object Engine {
         }
 
         virtualizer = null
+        effectsSessionId = 0
     }
 
     fun bassAvailable(): Boolean = bass != null
