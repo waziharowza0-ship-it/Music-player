@@ -42,8 +42,8 @@ class SplashActivity : Activity() {
             setImageResource(R.drawable.raju)
             scaleType = ImageView.ScaleType.CENTER_CROP
             alpha = 0f
-            scaleX = 1.12f
-            scaleY = 1.12f
+            scaleX = 1.08f
+            scaleY = 1.08f
         }
 
         root.addView(
@@ -111,20 +111,20 @@ class SplashActivity : Activity() {
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(1800)
+            .setDuration(900)
             .setInterpolator(AccelerateDecelerateInterpolator())
             .start()
 
         title.animate()
             .alpha(1f)
-            .setStartDelay(700)
-            .setDuration(1000)
+            .setStartDelay(300)
+            .setDuration(500)
             .start()
 
         credit.animate()
             .alpha(1f)
-            .setStartDelay(1300)
-            .setDuration(1000)
+            .setStartDelay(600)
+            .setDuration(500)
             .start()
 
         handler.postDelayed({
@@ -134,7 +134,7 @@ class SplashActivity : Activity() {
                 android.R.anim.fade_out
             )
             finish()
-        }, 8500)
+        }, 3500)
     }
 
     private fun playStartupMusic() {
