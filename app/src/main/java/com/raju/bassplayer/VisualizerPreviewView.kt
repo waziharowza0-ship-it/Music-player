@@ -456,7 +456,7 @@ class VisualizerPreviewView(context: Context) : View(context) {
 
         canvas.restoreToCount(save)
         phase += 0.035f
-        if (isAttachedToWindow) postInvalidateDelayed(40)
+        if (isAttachedToWindow) postInvalidateDelayed(60)
     }
 
     override fun onAttachedToWindow() {
